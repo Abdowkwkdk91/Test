@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>فكرني - جدول استعمال الزمن</title>
+  <script>(function(){var t=null;try{t=localStorage.getItem('zk_theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .tbl-wrap{overflow-x:auto}
+    .sch{width:100%;min-width:370px;border-collapse:separate;border-spacing:3px;table-layout:fixed}
+    .sch th{background:var(--hero);color:#fff;font-size:.78rem;padding:.45rem .1rem;border-radius:9px}
+    .sch th:first-child{width:62px}
+    .sch th.today{background:var(--btn);box-shadow:0 0 0 2px var(--primary)}
+    .sch td{height:58px;font-size:.78rem;text-align:center;border-radius:9px;padding:2px;cursor:pointer;font-weight:700;color:#fff;word-break:break-word;line-height:1.25}
+    .sch td.empty{background:var(--bg);color:var(--muted);border:1px dashed var(--line);font-weight:400;font-size:1rem}
+    .sch td.time{background:var(--soft);color:var(--text);font-size:.68rem;font-weight:600;cursor:default;line-height:1.3}
+    .sch td.time.now{background:var(--btn);color:#fff}
+    .sch td.lunch{background:#fce38a;color:#422006;cursor:default;height:46px}
+    .sch td.nowcell{box-shadow:0 0 0 3px var(--primary)}
+    .now-card{display:flex;align-items:center;gap:.9rem}
+    .now-ico{width:52px;height:52px;border-radius:16px;background:var(--soft);display:grid;place-items:center;font-size:1.6rem;flex-shrink:0}
+    .now-card b{font-size:1.15rem}
+    .stepper{display:flex;align-items:center;justify-content:space-between;background:var(--bg);border-radius:14px;padding:.5rem .8rem;margin-bottom:1rem}
+    .slot-row{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.6rem;align-items:center}
+    .slot-row .lbl{grid-column:1/-1;font-weight:700;font-size:.9rem;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-bar">
+      <div class="brand"><span class="brand-logo" aria-hidden="true">📅</span><span>الجدول</span></div>
+      <button class="icon-btn" data-theme-toggle></button>
+    </div>
+    <h1>جدول استعمال الزمن 🇩🇿</h1>
+    <p class="hero-sub">اضغط أي خانة لاختيار المادة</p>
+  </header>
+
+  <main class="page">
+    <section class="card now-card" aria-live="polite">
+      <div class="now-ico" id="nowIco">⏰</div>
+      <div><small class="muted">حصتك الآن</small><br><b id="nowText">...</b><br><span class="item-meta" id="nowSub"></span></div>
+    </section>
+
+    <section class="card" style="padding:.7rem">
+      <div class="tbl-wrap"><table class="sch" id="tbl"><thead></thead><tbody></tbody></table></div>
+      <p class="muted" style="font-size:.85rem;margin:.6rem .3rem 0">الحصص المتتالية بنفس المادة تُدمج تلقائيًا. اليوم الحالي والحصة الحالية مُبرزان.</p>
+    </section>
+
+    <div class="row-btns" style="margin-bottom:.7rem">
+      <button class="btn" id="dlBtn"><i class="fa-solid fa-image"></i> حفظ كصورة</button>
+      <button class="btn ok" id="shareBtn" hidden><i class="fa-solid fa-share-nodes"></i> مشاركة</button>
+    </div>
+    <div class="row-btns">
+      <button class="btn ghost" id="timesBtn"><i class="fa-regular fa-clock"></i> تعديل التوقيت</button>
+      <button class="btn ghost" id="clearBtn"><i class="fa-solid fa-trash"></i> مسح الجدول</button>
+    </div>
+  </main>
+
+  <!-- اختيار المادة -->
+  <div class="sheet-wrap" id="pickModal">
+    <div class="sheet">
+      <h2 id="pickTitle"></h2>
+      <div class="stepper">
+        <span>عدد الحصص المتتالية</span>
+        <span class="row-btns" style="flex:0;flex-wrap:nowrap;align-items:center">
+          <button class="btn ghost icon" id="cMinus" aria-label="أقل">−</button>
+          <b id="cNum" style="min-width:1.5rem;text-align:center">1</b>
+          <button class="btn ghost icon" id="cPlus" aria-label="أكثر">+</button>
+        </span>
+      </div>
+      <div class="chips" id="subjChips" style="flex-wrap:wrap;overflow:visible"></div>
+      <div class="two" style="grid-template-columns:1fr auto;margin:.6rem 0 1rem">
+        <input type="text" id="customSubj" placeholder="مادة أخرى...">
+        <button class="btn" id="addSubj">إضافة</button>
+      </div>
+      <div class="row-btns">
+        <button class="btn ghost" id="clearCell"><i class="fa-solid fa-eraser"></i> مسح الخانة</button>
+        <button class="btn ghost" data-close>إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- تعديل التوقيت -->
+  <div class="sheet-wrap" id="timesModal">
+    <div class="sheet">
+      <h2>توقيت الحصص</h2>
+      <div id="timesList"></div>
+      <div class="row-btns">
+        <button class="btn ok" id="saveTimes"><i class="fa-solid fa-floppy-disk"></i> حفظ</button>
+        <button class="btn ghost" id="resetTimes">الافتراضي</button>
+        <button class="btn ghost" data-close>إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    const { $, h, i } = Z;
+    const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
+    const KEY = 'zakerni_custom_schedule_v2';   // نفس مفتاح الإصدار القديم فلا تضيع جداولك
+    const SUBJ_KEY = 'zk_subjects', SLOT_KEY = 'zk_slots';
+    const DEFAULT_SLOTS = [['08:00', '09:00'], ['09:00', '10:00'], ['10:00', '11:00'], ['11:00', '12:00'], ['12:00', '13:30', 1],
+      ['13:30', '14:30'], ['14:30', '15:30'], ['15:30', '16:30'], ['16:30', '17:30']].map(([start, end, l]) => ({ start, end, lunch: !!l }));
+    const DEFAULT_SUBJECTS = ['راحة', 'رياضيات', 'فيزياء', 'علوم طبيعية', 'لغة عربية', 'فلسفة', 'تاريخ وجغرافيا', 'لغة فرنسية', 'لغة إنجليزية', 'تربية إسلامية', 'إعلام آلي', 'تربية بدنية', 'تكنولوجيا/هندسة'];
+    const PALETTE = ['#5b4fd6', '#d1603d', '#12926f', '#a74bc0', '#2b7fb8', '#c2415f', '#6b7f1f', '#8a5a2b', '#0f7b8a', '#7b4fd1'];
+    const REST = 'راحة';
+
+    const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+    const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { Z.toast('تعذّر الحفظ', 'err'); } };
+
+    let data = load(KEY, {});
+    let subjects = load(SUBJ_KEY, null) || DEFAULT_SUBJECTS.slice();
+    let slots = load(SLOT_KEY, null);
+    if (!Array.isArray(slots) || !slots.length) slots = DEFAULT_SLOTS.map((s) => ({ ...s }));
+    const key = (j, n) => DAYS[j] + '-' + n;
+    const toMin = (t) => { const [a, b] = t.split(':').map(Number); return a * 60 + b; };
+    const dayIndex = (d = new Date()) => { const g = d.getDay(); return g <= 4 ? g : -1; };
+
+    function colorOf(name) {
+      if (name === REST) return '#f1c40f';
+      let hash = 0; for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+      return PALETTE[hash % PALETTE.length];
+    }
+    const inkOf = (name) => name === REST ? '#422006' : '#fff';
+
+    /* الحصة الحالية (اليوم + الفهرس) */
+    function nowPos() {
+      const d = new Date(), dj = dayIndex(d), m = d.getHours() * 60 + d.getMinutes();
+      const si = slots.findIndex((s) => toMin(s.start) <= m && m < toMin(s.end));
+      return { dj, si, m };
+    }
+
+    /* دمج الحصص المتتالية: يعيد قائمة كتل لكل يوم */
+    function blocks(j) {
+      const out = []; let n = 0;
+      while (n < slots.length) {
+        if (slots[n].lunch) { n++; continue; }
+        const v = data[key(j, n)] || '';
+        let span = 1;
+        while (v && n + span < slots.length && !slots[n + span].lunch && data[key(j, n + span)] === v) span++;
+        out.push({ i: n, span, v });
+        n += span;
+      }
+      return out;
+    }
+
+    function render() {
+      const { dj, si } = nowPos();
+      const thead = $('tbl').tHead, tbody = $('tbl').tBodies[0];
+      thead.innerHTML = ''; tbody.innerHTML = '';
+      thead.append(h('tr', {}, h('th', { text: 'الوقت' }), DAYS.map((d, j) => h('th', { class: j === dj ? 'today' : '', text: d }))));
+
+      const map = DAYS.map((_, j) => { const m = {}; blocks(j).forEach((b) => { m[b.i] = b; }); return m; });
+      const covered = DAYS.map(() => new Set());
+      DAYS.forEach((_, j) => blocks(j).forEach((b) => { for (let k = b.i + 1; k < b.i + b.span; k++) covered[j].add(k); }));
+
+      slots.forEach((s, n) => {
+        const tr = h('tr', {}, h('td', { class: 'time' + (n === si ? ' now' : '') }, s.start, h('br'), s.end));
+        if (s.lunch) {
+          tr.append(h('td', { class: 'lunch', colspan: DAYS.length, text: 'استراحة غداء 🍽️' }));
+        } else {
+          DAYS.forEach((_, j) => {
+            if (covered[j].has(n)) return;
+            const b = map[j][n] || { i: n, span: 1, v: '' };
+            const open = () => openPick(j, b.i, b.span, b.v);
+            const td = h('td', {
+              class: b.v ? '' : 'empty', rowspan: b.span > 1 ? b.span : null, tabindex: 0, role: 'button',
+              'aria-label': DAYS[j] + ' ' + s.start + (b.v ? ' ' + b.v : ' فارغة'),
+              style: b.v ? 'background:' + colorOf(b.v) + ';color:' + inkOf(b.v) : null,
+              onclick: open, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }
+            }, b.v || '＋');
+            if (j === dj && si >= b.i && si < b.i + b.span) td.classList.add('nowcell');
+            tr.append(td);
+          });
+        }
+        tbody.append(tr);
+      });
+    }
+
+    /* بطاقة "الآن" */
+    function updateNow() {
+      const { dj, si, m } = nowPos();
+      const set = (ico, t, sub) => { $('nowIco').textContent = ico; $('nowText').textContent = t; $('nowSub').textContent = sub || ''; };
+      if (dj < 0) return set('🌿', 'عطلة نهاية الأسبوع', 'استمتع براحتك');
+      if (si >= 0 && slots[si].lunch) return set('🍽️', 'استراحة غداء', 'حتى ' + slots[si].end);
+      if (si >= 0) {
+        const v = data[key(dj, si)];
+        if (!v) return set('⏰', 'لا توجد مادة في هذه الحصة', 'حتى ' + slots[si].end);
+        let e = si; while (e + 1 < slots.length && !slots[e + 1].lunch && data[key(dj, e + 1)] === v) e++;
+        return set(v === REST ? '☕' : '📘', v, 'حتى ' + slots[e].end);
+      }
+      for (let n = 0; n < slots.length; n++) {
+        if (!slots[n].lunch && toMin(slots[n].start) > m && data[key(dj, n)]) return set('⏭️', 'التالية: ' + data[key(dj, n)], 'عند ' + slots[n].start);
+      }
+      set('🎉', 'انتهت حصص اليوم', 'وقت المراجعة!');
+    }
+
+    /* ---- اختيار المادة ---- */
+    let sel = null, count = 1, maxCount = 1;
+    function openPick(j, n, span, cur) {
+      sel = { j, n };
+      maxCount = slots.slice(n).filter((s) => !s.lunch).length;
+      count = Math.min(Math.max(span, 1), maxCount);
+      $('pickTitle').textContent = DAYS[j] + ' · ' + slots[n].start + ' - ' + slots[n].end;
+      $('cNum').textContent = count;
+      const box = $('subjChips'); box.innerHTML = '';
+      subjects.forEach((s) => box.append(h('button', { class: 'chip' + (s === cur ? ' on' : ''), text: s, onclick: () => apply(s) })));
+      $('customSubj').value = '';
+      Z.open('pickModal');
+    }
+    function apply(value) {
+      let left = count, k = sel.n;
+      while (left > 0 && k < slots.length) {
+        if (!slots[k].lunch) { if (value) data[key(sel.j, k)] = value; else delete data[key(sel.j, k)]; left--; }
+        k++;
+      }
+      store(KEY, data); Z.close('pickModal'); render(); updateNow();
+    }
+    $('cMinus').onclick = () => { count = Math.max(1, count - 1); $('cNum').textContent = count; };
+    $('cPlus').onclick = () => { count = Math.min(maxCount, count + 1); $('cNum').textContent = count; };
+    $('clearCell').onclick = () => apply('');
+    $('addSubj').onclick = () => {
+      const v = $('customSubj').value.trim();
+      if (!v) return Z.toast('اكتب اسم المادة', 'err');
+      if (!subjects.includes(v)) { subjects.push(v); store(SUBJ_KEY, subjects); }
+      apply(v);
+    };
+
+    /* ---- تعديل التوقيت ---- */
+    function openTimes() {
+      const box = $('timesList'); box.innerHTML = '';
+      slots.forEach((s, n) => box.append(h('div', { class: 'slot-row' },
+        h('div', { class: 'lbl', text: s.lunch ? 'استراحة الغداء' : 'الحصة ' + (n + 1 - slots.slice(0, n).filter((x) => x.lunch).length) }),
+        h('input', { type: 'time', value: s.start, 'data-n': n, 'data-f': 'start', 'aria-label': 'بداية' }),
+        h('input', { type: 'time', value: s.end, 'data-n': n, 'data-f': 'end', 'aria-label': 'نهاية' }))));
+      Z.open('timesModal');
+    }
+    $('timesBtn').onclick = openTimes;
+    $('saveTimes').onclick = () => {
+      const next = slots.map((s) => ({ ...s }));
+      document.querySelectorAll('#timesList input').forEach((inp) => { next[inp.dataset.n][inp.dataset.f] = inp.value; });
+      if (next.some((s) => !s.start || !s.end || s.start >= s.end)) return Z.toast('تأكد أن نهاية كل حصة بعد بدايتها', 'err');
+      slots = next; store(SLOT_KEY, slots); Z.close('timesModal'); render(); updateNow(); Z.toast('تم حفظ التوقيت', 'ok');
+    };
+    $('resetTimes').onclick = () => { slots = DEFAULT_SLOTS.map((s) => ({ ...s })); store(SLOT_KEY, slots); openTimes(); render(); updateNow(); };
+
+    $('clearBtn').onclick = async () => {
+      if (!(await Z.confirm('مسح كل مواد الجدول؟', 'مسح'))) return;
+      data = {}; store(KEY, data); render(); updateNow(); Z.toast('تم مسح الجدول');
+    };
+
+    /* ---- تصدير صورة (يُرسم مباشرة على canvas، بدون مكتبات خارجية) ---- */
+    async function drawSchedule() {
+      try { await document.fonts.load('700 28px Cairo'); } catch (e) {}
+      const S = 2, W = 1100, timeW = 190, colW = (W - timeW) / DAYS.length, g = 4;
+      const titleH = 110, headH = 64, footH = 70;
+      const rowH = slots.map((s) => (s.lunch ? 72 : 104));
+      const rowY = []; let y = titleH + headH;
+      rowH.forEach((hh) => { rowY.push(y); y += hh; });
+      const H = y + footH;
+      const c = document.createElement('canvas'); c.width = W * S; c.height = H * S;
+      const x = c.getContext('2d'); x.scale(S, S);
+      x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      const FONT = 'Cairo, Tahoma, Arial, sans-serif';
+      const box = (bx, by, bw, bh, fill) => { x.fillStyle = fill; x.beginPath(); if (x.roundRect) x.roundRect(bx + g / 2, by + g / 2, bw - g, bh - g, 12); else x.rect(bx + g / 2, by + g / 2, bw - g, bh - g); x.fill(); };
+      const wrap = (txt, cx, cy, maxW, lh) => {
+        const words = txt.split(' '), lines = []; let line = '';
+        words.forEach((w) => { const t = line ? line + ' ' + w : w; if (x.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; });
+        if (line) lines.push(line);
+        lines.forEach((l, k) => x.fillText(l, cx, cy + (k - (lines.length - 1) / 2) * lh));
+      };
+      const colX = (j) => W - timeW - (j + 1) * colW;
+
+      x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+      x.fillStyle = '#5236c4'; x.font = '800 42px ' + FONT; x.fillText('جدول استعمال الزمن', W / 2, 52);
+
+      box(W - timeW, titleH, timeW, headH, '#5236c4');
+      x.fillStyle = '#fff'; x.font = '700 26px ' + FONT; x.fillText('الوقت', W - timeW / 2, titleH + headH / 2);
+      DAYS.forEach((d, j) => { box(colX(j), titleH, colW, headH, '#5236c4'); x.fillStyle = '#fff'; x.fillText(d, colX(j) + colW / 2, titleH + headH / 2); });
+
+      slots.forEach((s, n) => {
+        box(W - timeW, rowY[n], timeW, rowH[n], '#ece7ff');
+        x.fillStyle = '#25203d'; x.font = '700 26px ' + FONT;
+        x.fillText(s.start, W - timeW / 2, rowY[n] + rowH[n] / 2 - 16);
+        x.fillText(s.end, W - timeW / 2, rowY[n] + rowH[n] / 2 + 16);
+        if (s.lunch) {
+          box(colX(DAYS.length - 1), rowY[n], colW * DAYS.length, rowH[n], '#fce38a');
+          x.fillStyle = '#422006'; x.font = '700 28px ' + FONT;
+          x.fillText('استراحة غداء', colX(DAYS.length - 1) + colW * DAYS.length / 2, rowY[n] + rowH[n] / 2);
+        }
+      });
+      DAYS.forEach((_, j) => {
+        const bl = {}; blocks(j).forEach((b) => { bl[b.i] = b; });
+        slots.forEach((s, n) => {
+          if (s.lunch) return;
+          const b = bl[n]; if (!b) return;
+          const bh = rowH.slice(n, n + b.span).reduce((a, v) => a + v, 0);
+          box(colX(j), rowY[n], colW, bh, b.v ? colorOf(b.v) : '#f5f2ff');
+          if (b.v) { x.fillStyle = inkOf(b.v); x.font = '800 28px ' + FONT; wrap(b.v, colX(j) + colW / 2, rowY[n] + bh / 2, colW - 24, 34); }
+        });
+      });
+      x.fillStyle = '#6f6a8a'; x.font = '700 26px ' + FONT; x.fillText('فكرني | Fakkirni', W / 2, H - footH / 2);
+      return c;
+    }
+    const getBlob = async () => { const c = await drawSchedule(); return new Promise((r) => c.toBlob(r, 'image/png')); };
+
+    $('dlBtn').onclick = async () => {
+      const b = await getBlob(); if (!b) return Z.toast('تعذّر إنشاء الصورة', 'err');
+      const url = URL.createObjectURL(b);
+      const a = h('a', { href: url, download: 'جدول-فكرني.png' });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      Z.toast('تم حفظ الصورة', 'ok');
+    };
+    if (navigator.canShare && navigator.share) $('shareBtn').hidden = false;
+    $('shareBtn').onclick = async () => {
+      const b = await getBlob(); const file = new File([b], 'جدول-فكرني.png', { type: 'image/png' });
+      try { if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'جدولي - فكرني' }); else Z.toast('المشاركة غير مدعومة هنا', 'err'); }
+      catch (e) { /* أغلق المستخدم نافذة المشاركة */ }
+    };
+
+    Z.nav('schedule'); render(); updateNow();
+    setInterval(() => { render(); updateNow(); }, 60000);
+  </script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ذاكرني - المزيد</title>
+  <title>فكرني - المزيد</title>
   <script>(function(){var t=null;try{t=localStorage.getItem('zk_theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -57,12 +57,13 @@
       <button class="btn danger block" id="wipeBtn"><i class="fa-solid fa-trash"></i> حذف كل البيانات</button>
     </section>
 
-    <p class="muted" style="text-align:center">ذاكرني · الإصدار 2</p>
+    <p class="muted" style="text-align:center">فكرني · الإصدار 2</p>
   </main>
 
   <script src="app.js"></script>
   <script>
     const { $ } = Z;
+    const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
 
     async function counts() {
       const [s, l, n] = await Promise.all([Z.db.getAll('subjects'), Z.db.getAll('lessons'), Z.db.getAll('notes')]);
@@ -74,12 +75,13 @@
 
     $('exportBtn').onclick = async () => {
       const data = {
-        app: 'zakerni', version: 2, exportedAt: new Date().toISOString(),
+        app: 'fakkirni', version: 2, exportedAt: new Date().toISOString(),
         subjects: await Z.db.getAll('subjects'), lessons: await Z.db.getAll('lessons'), notes: await Z.db.getAll('notes'),
-        study: Z.study.all()
+        study: Z.study.all(),
+        schedule: { data: lsGet('zakerni_custom_schedule_v2', {}), subjects: lsGet('zk_subjects', null), slots: lsGet('zk_slots', null) }
       };
       const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-      const a = Z.h('a', { href: url, download: 'zakerni-backup-' + Z.dayKey() + '.json' });
+      const a = Z.h('a', { href: url, download: 'fakkirni-backup-' + Z.dayKey() + '.json' });
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
       Z.toast('تم تجهيز النسخة', 'ok');
@@ -91,7 +93,7 @@
       if (!f) return;
       let d;
       try { d = JSON.parse(await f.text()); } catch (err) { return Z.toast('الملف غير صالح', 'err'); }
-      if (d.app !== 'zakerni' || !Array.isArray(d.subjects) || !Array.isArray(d.lessons) || !Array.isArray(d.notes)) return Z.toast('هذا ليس ملف نسخة من ذاكرني', 'err');
+      if (!['zakerni', 'tafakkarni', 'fakkirni'].includes(d.app) || !Array.isArray(d.subjects) || !Array.isArray(d.lessons) || !Array.isArray(d.notes)) return Z.toast('هذا ليس ملف نسخة من فكرني', 'err');
       if (!(await Z.confirm('سيتم استبدال بياناتك الحالية بالنسخة. متابعة؟', 'استبدال'))) return;
       try {
         for (const st of ['subjects', 'lessons', 'notes']) {
@@ -99,6 +101,11 @@
           for (const r of d[st]) await Z.db.put(st, r);
         }
         if (d.study) localStorage.setItem('zk_study', JSON.stringify(d.study));
+        if (d.schedule) {
+          localStorage.setItem('zakerni_custom_schedule_v2', JSON.stringify(d.schedule.data || {}));
+          if (d.schedule.subjects) localStorage.setItem('zk_subjects', JSON.stringify(d.schedule.subjects));
+          if (d.schedule.slots) localStorage.setItem('zk_slots', JSON.stringify(d.schedule.slots));
+        }
         Z.toast('تم الاستيراد بنجاح', 'ok'); counts();
       } catch (err) { Z.toast('فشل الاستيراد', 'err'); }
     };
@@ -106,7 +113,7 @@
     $('wipeBtn').onclick = async () => {
       if (!(await Z.confirm('سيتم حذف المواد والدروس والملاحظات نهائيًا. هل أنت متأكد؟', 'احذف الكل'))) return;
       for (const st of ['subjects', 'lessons', 'notes']) await Z.db.clear(st);
-      try { localStorage.removeItem('zk_study'); } catch (e) {}
+      try { ['zk_study', 'zakerni_custom_schedule_v2', 'zk_subjects', 'zk_slots'].forEach((k) => localStorage.removeItem(k)); } catch (e) {}
       Z.toast('تم حذف كل البيانات'); counts();
     };
 

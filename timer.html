@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ذاكرني - المؤقت</title>
+  <title>فكرني - المؤقت</title>
   <script>(function(){var t=null;try{t=localStorage.getItem('zk_theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -78,7 +78,7 @@
       $('modeLabel').textContent = NAMES[mode];
       $('mins').textContent = dur[mode];
       $('fg').style.strokeDashoffset = C * (1 - remaining / total());
-      document.title = running() ? txt + ' - ذاكرني' : 'ذاكرني - المؤقت';
+      document.title = running() ? txt + ' - فكرني' : 'فكرني - المؤقت';
       $('startBtn').innerHTML = running() ? '<i class="fa-solid fa-pause"></i> إيقاف مؤقت' : '<i class="fa-solid fa-play"></i> ابدأ';
       document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
       $('minus').disabled = $('plus').disabled = running();
