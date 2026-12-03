@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ذاكرني - المؤقت</title>
+  <script>(function(){var t=null;try{t=localStorage.getItem('zk_theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-bar">
+      <div class="brand"><span class="brand-logo" aria-hidden="true">⏱️</span><span>المؤقت</span></div>
+      <button class="icon-btn" data-theme-toggle></button>
+    </div>
+    <h1>ركّز، ثم ارتح</h1>
+    <p class="hero-sub">طريقة بومودورو: جلسة تركيز ثم استراحة قصيرة</p>
+  </header>
+
+  <main class="page">
+    <section class="card" style="text-align:center">
+      <div class="seg" role="tablist">
+        <button data-mode="focus" class="on">تركيز</button>
+        <button data-mode="short">استراحة قصيرة</button>
+        <button data-mode="long">استراحة طويلة</button>
+      </div>
+
+      <div class="ring" aria-live="off">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <circle class="bg" cx="100" cy="100" r="90"></circle>
+          <circle class="fg" id="fg" cx="100" cy="100" r="90" stroke-dasharray="565.49" stroke-dashoffset="0"></circle>
+        </svg>
+        <div class="time"><b id="clock">25:00</b><span id="modeLabel">تركيز</span></div>
+      </div>
+
+      <div class="adjust">
+        <button class="btn ghost icon" id="minus" aria-label="تقليل دقيقة">−</button>
+        <span><b id="mins">25</b> دقيقة</span>
+        <button class="btn ghost icon" id="plus" aria-label="زيادة دقيقة">+</button>
+      </div>
+
+      <div class="row-btns">
+        <button class="btn" id="startBtn"><i class="fa-solid fa-play"></i> ابدأ</button>
+        <button class="btn ghost" id="resetBtn"><i class="fa-solid fa-rotate-left"></i> إعادة</button>
+      </div>
+      <p class="muted" style="margin-top:.8rem">جلسات التركيز المكتملة اليوم: <b id="sessions">0</b></p>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-chart-simple"></i> مذاكرتك</h2>
+      <div class="stats" style="margin:0">
+        <div class="stat"><b id="tToday">0</b><span>دقيقة اليوم</span></div>
+        <div class="stat"><b id="tWeek">0</b><span>آخر 7 أيام</span></div>
+        <div class="stat"><b id="tStreak">0</b><span>أيام متتالية</span></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    const { $ } = Z;
+    const C = 565.49;
+    const NAMES = { focus: 'تركيز', short: 'استراحة قصيرة', long: 'استراحة طويلة' };
+    let dur = { focus: 25, short: 5, long: 15 };
+    try { Object.assign(dur, JSON.parse(localStorage.getItem('zk_timer') || '{}')); } catch (e) {}
+    let mode = 'focus', remaining = dur.focus * 60, endAt = null, tick = null, doneFocus = Number(localStorage.getItem('zk_sess_' + Z.dayKey()) || 0);
+
+    const saveDur = () => { try { localStorage.setItem('zk_timer', JSON.stringify(dur)); } catch (e) {} };
+    const total = () => dur[mode] * 60;
+    const running = () => endAt !== null;
+
+    function draw() {
+      const m = Math.floor(remaining / 60), s = remaining % 60;
+      const txt = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      $('clock').textContent = txt;
+      $('modeLabel').textContent = NAMES[mode];
+      $('mins').textContent = dur[mode];
+      $('fg').style.strokeDashoffset = C * (1 - remaining / total());
+      document.title = running() ? txt + ' - ذاكرني' : 'ذاكرني - المؤقت';
+      $('startBtn').innerHTML = running() ? '<i class="fa-solid fa-pause"></i> إيقاف مؤقت' : '<i class="fa-solid fa-play"></i> ابدأ';
+      document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+      $('minus').disabled = $('plus').disabled = running();
+    }
+    function stats() {
+      $('tToday').textContent = Z.study.today(); $('tWeek').textContent = Z.study.week();
+      $('tStreak').textContent = Z.study.streak(); $('sessions').textContent = doneFocus;
+    }
+
+    function beep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [0, 0.35, 0.7].forEach((t) => {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+          g.gain.setValueAtTime(0.2, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.3);
+          o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.3);
+        });
+      } catch (e) {}
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    }
+
+    function stop() { clearInterval(tick); tick = null; endAt = null; }
+    function finish() {
+      stop(); beep();
+      if (mode === 'focus') {
+        Z.study.add(dur.focus); doneFocus++;
+        try { localStorage.setItem('zk_sess_' + Z.dayKey(), doneFocus); } catch (e) {}
+        Z.toast('أحسنت! أنهيت جلسة تركيز 🎉', 'ok');
+        setMode(doneFocus % 4 === 0 ? 'long' : 'short');
+      } else { Z.toast('انتهت الاستراحة، هيا نراجع 💪', 'ok'); setMode('focus'); }
+      stats();
+    }
+    function loop() {
+      remaining = Math.max(0, Math.round((endAt - Date.now()) / 1000));
+      draw();
+      if (remaining <= 0) finish();
+    }
+    function setMode(m) { stop(); mode = m; remaining = total(); draw(); }
+
+    $('startBtn').onclick = () => {
+      if (running()) { remaining = Math.max(0, Math.round((endAt - Date.now()) / 1000)); stop(); draw(); return; }
+      if (remaining <= 0) remaining = total();
+      endAt = Date.now() + remaining * 1000;
+      tick = setInterval(loop, 500); draw();
+    };
+    $('resetBtn').onclick = () => { stop(); remaining = total(); draw(); };
+    document.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => setMode(b.dataset.mode));
+    const adj = (d) => {
+      if (running()) return;
+      dur[mode] = Math.min(120, Math.max(1, dur[mode] + d)); saveDur(); remaining = total(); draw();
+    };
+    $('minus').onclick = () => adj(-1);
+    $('plus').onclick = () => adj(1);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && running()) loop(); });
+
+    Z.nav('timer'); draw(); stats();
+  </script>
+</body>
+</html>

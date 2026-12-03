@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ذاكرني - المزيد</title>
+  <script>(function(){var t=null;try{t=localStorage.getItem('zk_theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-bar">
+      <div class="brand"><span class="brand-logo" aria-hidden="true">⚙️</span><span>المزيد</span></div>
+      <button class="icon-btn" data-theme-toggle></button>
+    </div>
+    <h1>الإعدادات</h1>
+    <p class="hero-sub">المظهر والنسخ الاحتياطي</p>
+  </header>
+
+  <main class="page">
+    <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-palette"></i> المظهر</h2>
+      <label class="item" style="cursor:pointer;border-inline-start-color:var(--primary)">
+        <span class="item-main"><h3>الوضع الداكن</h3><span class="item-meta">مريح للعين في الليل</span></span>
+        <input type="checkbox" class="check" id="themeSwitch">
+      </label>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-shield-halved"></i> النسخ الاحتياطي</h2>
+      <p class="muted" style="margin-bottom:.8rem">بياناتك محفوظة على هذا الجهاز فقط. صدّر نسخة حتى لا تضيع إذا مسحت بيانات المتصفح.</p>
+      <div class="row-btns">
+        <button class="btn" id="exportBtn"><i class="fa-solid fa-download"></i> تصدير</button>
+        <button class="btn ghost" id="importBtn"><i class="fa-solid fa-upload"></i> استيراد</button>
+      </div>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-chart-simple"></i> إحصائيات</h2>
+      <div class="stats" style="margin:0 0 .8rem">
+        <div class="stat"><b id="cSub">0</b><span>مواد</span></div>
+        <div class="stat"><b id="cLes">0</b><span>دروس</span></div>
+        <div class="stat"><b id="cNote">0</b><span>ملاحظات</span></div>
+      </div>
+      <div class="stats" style="margin:0">
+        <div class="stat"><b id="sToday">0</b><span>دقيقة اليوم</span></div>
+        <div class="stat"><b id="sWeek">0</b><span>آخر 7 أيام</span></div>
+        <div class="stat"><b id="sStreak">0</b><span>أيام متتالية</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-triangle-exclamation"></i> منطقة الخطر</h2>
+      <button class="btn danger block" id="wipeBtn"><i class="fa-solid fa-trash"></i> حذف كل البيانات</button>
+    </section>
+
+    <p class="muted" style="text-align:center">ذاكرني · الإصدار 2</p>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    const { $ } = Z;
+
+    async function counts() {
+      const [s, l, n] = await Promise.all([Z.db.getAll('subjects'), Z.db.getAll('lessons'), Z.db.getAll('notes')]);
+      $('cSub').textContent = s.length; $('cLes').textContent = l.length; $('cNote').textContent = n.length;
+      $('sToday').textContent = Z.study.today(); $('sWeek').textContent = Z.study.week(); $('sStreak').textContent = Z.study.streak();
+    }
+
+    $('themeSwitch').onchange = (e) => Z.theme.set(e.target.checked ? 'dark' : 'light');
+
+    $('exportBtn').onclick = async () => {
+      const data = {
+        app: 'zakerni', version: 2, exportedAt: new Date().toISOString(),
+        subjects: await Z.db.getAll('subjects'), lessons: await Z.db.getAll('lessons'), notes: await Z.db.getAll('notes'),
+        study: Z.study.all()
+      };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+      const a = Z.h('a', { href: url, download: 'zakerni-backup-' + Z.dayKey() + '.json' });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      Z.toast('تم تجهيز النسخة', 'ok');
+    };
+
+    $('importBtn').onclick = () => $('importFile').click();
+    $('importFile').onchange = async (e) => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      let d;
+      try { d = JSON.parse(await f.text()); } catch (err) { return Z.toast('الملف غير صالح', 'err'); }
+      if (d.app !== 'zakerni' || !Array.isArray(d.subjects) || !Array.isArray(d.lessons) || !Array.isArray(d.notes)) return Z.toast('هذا ليس ملف نسخة من ذاكرني', 'err');
+      if (!(await Z.confirm('سيتم استبدال بياناتك الحالية بالنسخة. متابعة؟', 'استبدال'))) return;
+      try {
+        for (const st of ['subjects', 'lessons', 'notes']) {
+          await Z.db.clear(st);
+          for (const r of d[st]) await Z.db.put(st, r);
+        }
+        if (d.study) localStorage.setItem('zk_study', JSON.stringify(d.study));
+        Z.toast('تم الاستيراد بنجاح', 'ok'); counts();
+      } catch (err) { Z.toast('فشل الاستيراد', 'err'); }
+    };
+
+    $('wipeBtn').onclick = async () => {
+      if (!(await Z.confirm('سيتم حذف المواد والدروس والملاحظات نهائيًا. هل أنت متأكد؟', 'احذف الكل'))) return;
+      for (const st of ['subjects', 'lessons', 'notes']) await Z.db.clear(st);
+      try { localStorage.removeItem('zk_study'); } catch (e) {}
+      Z.toast('تم حذف كل البيانات'); counts();
+    };
+
+    Z.nav('more');
+    Z.db.init().then(counts);
+  </script>
+</body>
+</html>
