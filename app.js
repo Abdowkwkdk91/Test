@@ -1,4 +1,4 @@
-/* ذاكرني - ملف مشترك بين كل الصفحات */
+/* فكرني - ملف مشترك بين كل الصفحات */
 (function () {
   const Z = (window.Z = {});
   const root = document.documentElement;
@@ -161,7 +161,7 @@
   Z.nav = (active) => {
     const items = [
       ['index', 'house', 'الرئيسية'], ['add', 'circle-plus', 'إضافة'], ['review', 'book-open', 'مراجعة'],
-      ['timer', 'stopwatch', 'المؤقت'], ['more', 'ellipsis', 'المزيد']
+      ['schedule', 'table-cells', 'الجدول'], ['timer', 'stopwatch', 'المؤقت'], ['more', 'ellipsis', 'المزيد']
     ];
     const nav = Z.h('nav', { class: 'bottom-nav', 'aria-label': 'التنقل' },
       Z.h('div', { class: 'in' }, items.map(([p, ic, label]) =>
