@@ -216,19 +216,32 @@
       let data = null; try { data = await r.json(); } catch (e) {}
       if (!r.ok) {
         const m = data && (data.error ? (data.error.message || data.error) : data.message);
-        const err = new Error(explain(r.status, m)); err.status = r.status; throw err;
+        const det = data && data.error && ((data.error.details && data.error.details[0] && data.error.details[0].reason) || data.error.status);
+        const dbg = conf().DEBUG ? ' [HTTP ' + r.status + (det ? ' · ' + det : '') + (m ? ' · ' + String(m).slice(0, 140) : '') + ']' : '';
+        const err = new Error(explain(r.status, m) + dbg); err.status = r.status; throw err;
       }
       return data;
     }
     const gBase = (c) => c.base || 'https://generativelanguage.googleapis.com';
     const gHead = (c, extra) => ({ ...(c.key ? { 'x-goog-api-key': c.key } : {}), ...(extra || {}) });
+    async function gcall(c, path, init = {}) {
+      const url = gBase(c) + path;
+      try { return await call(url, { ...init, headers: gHead(c, init.headers) }); }
+      catch (e) {
+        if (c.key && !c.base && (e.status === 401 || e.status === 403)) {
+          try { return await call(url + (url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(c.key), { ...init, headers: init.headers || {} }); }
+          catch (e2) { /* نُظهر الخطأ الأول */ }
+        }
+        throw e;
+      }
+    }
 
     /* نجلب أسماء النماذج المتاحة بدل تثبيتها، لأنها تتغير كثيرًا */
     async function models() {
       const c = cfg();
       if (!ready(c)) throw new Error(NO_KEY);
       if (c.provider === 'gemini') {
-        const d = await call(gBase(c) + '/v1beta/models?pageSize=200', { headers: gHead(c) });
+        const d = await gcall(c, '/v1beta/models?pageSize=200');
         const list = (d.models || [])
           .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
           .map((m) => m.name.replace('models/', ''))
@@ -254,8 +267,8 @@
           generationConfig: { maxOutputTokens: max, ...(opt.json && { responseMimeType: 'application/json' }) }
         };
         if (opt.system) body.systemInstruction = { parts: [{ text: opt.system }] };
-        const d = await call(gBase(c) + '/v1beta/models/' + model + ':generateContent', {
-          method: 'POST', headers: gHead(c, { 'Content-Type': 'application/json' }), body: JSON.stringify(body)
+        const d = await gcall(c, '/v1beta/models/' + model + ':generateContent', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
         });
         const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
         const text = parts.map((p) => p.text || '').join('').trim();

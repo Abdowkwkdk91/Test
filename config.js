@@ -8,5 +8,6 @@ window.ZK_CONFIG = {
   PROVIDER: "gemini",      // "gemini" أو "openrouter"
   API_KEY: "AQ.Ab8RN6IRNXkozl5nup8Y2x0hK8_AtdDaQul-xLIwAkLJ8puPZw",             // الصق المفتاح هنا
   BASE_URL: "",            // اختياري: رابط الوسيط
-  MODEL: ""                // اتركه فارغًا ليُختار أحدث نموذج مجاني تلقائيًا
+  MODEL: "",               // اتركه فارغًا ليُختار أحدث نموذج مجاني تلقائيًا
+  DEBUG: true              // يُظهر سبب الخطأ الحقيقي من Google. اجعله false عند الإطلاق
 };
