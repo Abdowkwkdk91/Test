@@ -28,7 +28,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .brand-logo{width:40px;height:40px;border-radius:12px;background:#fff;display:grid;place-items:center;font-size:1.3rem}
 .hero h1{font-size:1.7rem;font-weight:800;line-height:1.4}
 .hero-sub{margin-top:.2rem;opacity:.88}
-.icon-btn{
+.icon-btn{text-decoration:none;
   width:42px;height:42px;border-radius:50%;border:none;cursor:pointer;font-size:1.05rem;
   background:rgba(255,255,255,.18);color:#fff;display:grid;place-items:center;
 }
@@ -182,7 +182,7 @@ textarea{resize:vertical}
   display:flex;justify-content:center;padding:.4rem .3rem calc(.4rem + env(safe-area-inset-bottom,0px));
 }
 .bottom-nav .in{display:flex;width:100%;max-width:640px}
-.nav-item{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:.1rem;text-decoration:none;color:var(--muted);padding:.3rem 0;border-radius:14px;font-size:.7rem;font-weight:700}
+.nav-item{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:.1rem;text-decoration:none;color:var(--muted);padding:.3rem 0;border-radius:14px;font-size:.78rem;font-weight:700}
 .nav-item i{font-size:1.2rem}
 .nav-item.on{color:var(--primary);background:var(--soft)}
 

@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>فكرني - الدروس الخصوصية</title>
+  <script>(function(){var t=null;try{t=localStorage.getItem('zk_theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .page{padding-bottom:2rem}
+    .status{border-radius:var(--r);padding:1.1rem;margin-bottom:1rem;border:2px solid var(--line);background:var(--card);box-shadow:var(--shadow)}
+    .status.ok{border-color:var(--ok)} .status.warn{border-color:var(--warn)} .status.bad{border-color:var(--danger)}
+    .status h2{font-size:1.25rem;margin-bottom:.2rem}
+    .status.ok h2{color:var(--ok)} .status.warn h2{color:var(--warn)} .status.bad h2{color:var(--danger)}
+    .acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem;margin-bottom:1rem}
+    .acts .btn{padding:.5rem .3rem;font-size:.85rem;flex-direction:column;gap:.1rem;min-height:56px}
+    .rec{background:var(--bg);border-radius:14px;padding:.8rem;margin-bottom:.6rem;border-inline-start:5px solid var(--ok)}
+    .rec.teacher_absent{border-inline-start-color:var(--danger)}
+    .rec.me_absent{border-inline-start-color:var(--muted)}
+    .rec.pay{border-inline-start-color:var(--info)}
+    .rec-top{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+    .rec p{margin-top:.2rem;font-size:.93rem;word-break:break-word}
+    .tip{background:var(--soft);border-radius:14px;padding:.9rem;font-size:.93rem}
+    .tip li{margin-inline-start:1.2rem;margin-bottom:.2rem}
+    .hint{font-size:.85rem;color:var(--muted);margin-top:.2rem}
+    /* التقرير */
+    #reportBody{background:#fff;color:#1b1630;padding:1rem;border-radius:14px;font-size:.92rem;line-height:1.7}
+    #reportBody h3{margin:1rem 0 .4rem;color:#5236c4;font-size:1.05rem;border-bottom:2px solid #e3ddf7}
+    #reportBody table{width:100%;border-collapse:collapse;font-size:.85rem}
+    #reportBody th,#reportBody td{border:1px solid #d9d2f2;padding:.3rem .4rem;text-align:center;vertical-align:top}
+    #reportBody th{background:#ece7ff}
+    #reportBody .imgs{display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.3rem}
+    #reportBody .imgs img{width:70px;height:70px;object-fit:cover;border-radius:6px;border:1px solid #d9d2f2}
+    #reportBody .sum{background:#f5f2ff;border-radius:10px;padding:.6rem;margin-top:.5rem}
+    @media print{
+      body *{visibility:hidden}
+      #reportBody,#reportBody *{visibility:visible}
+      #reportBody{position:absolute;inset:0;padding:1cm}
+      .sheet-wrap{background:#fff}
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-bar">
+      <div class="brand"><span class="brand-logo" aria-hidden="true">🧾</span><span>الدروس الخصوصية</span></div>
+      <div style="display:flex;gap:.5rem"><a class="icon-btn" href="more.html" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></a><button class="icon-btn" data-theme-toggle></button></div>
+    </div>
+    <h1>سجّل كل شيء، واحفظ حقك</h1>
+    <p class="hero-sub">الحصص والدفعات والوصولات في مكان واحد</p>
+  </header>
+
+  <main class="page">
+    <div class="chips" id="tutorChips"></div>
+    <div id="main"><div class="empty"><span class="spin"></span></div></div>
+  </main>
+
+  <!-- أستاذ / جهة -->
+  <div class="sheet-wrap" id="tutorModal">
+    <div class="sheet">
+      <h2 id="tutorModalTitle">إضافة أستاذ أو مدرسة</h2>
+      <input type="hidden" id="tId">
+      <div class="field"><label for="tName">اسم الأستاذ أو المدرسة <span class="req">*</span></label><input type="text" id="tName"></div>
+      <div class="two">
+        <div class="field"><label for="tSubject">المادة</label><input type="text" id="tSubject" placeholder="رياضيات"></div>
+        <div class="field"><label for="tPlace">المكان</label>
+          <select id="tPlace"><option>مدرسة خاصة</option><option>مركز دعم</option><option>منزل الأستاذ</option><option>في بيتي</option></select></div>
+      </div>
+      <div class="field"><label for="tMode">نوع الاشتراك</label>
+        <select id="tMode"><option value="sessions">بعدد الحصص (باقة)</option><option value="monthly">اشتراك شهري</option></select></div>
+      <div class="two">
+        <div class="field"><label for="tPrice" id="tPriceLbl">سعر الحصة (دج)</label><input type="number" id="tPrice" min="0" inputmode="numeric"></div>
+        <div class="field" id="perMonthBox" hidden><label for="tPerMonth">عدد الحصص الموعودة شهريًا</label><input type="number" id="tPerMonth" min="1" inputmode="numeric"></div>
+      </div>
+      <div class="field"><label for="tStart">تاريخ بدء الدروس</label><input type="date" id="tStart"></div>
+      <div class="field"><label for="tTerms">شروط الاتفاق كما قيلت لك</label>
+        <textarea id="tTerms" rows="3" placeholder="مثال: 8 حصص في الشهر، الحصة ساعة ونصف، التعويض عند غياب الأستاذ..."></textarea></div>
+      <div class="field"><label>صور الاتفاق أو الإعلان أو رسائل الأستاذ</label>
+        <button class="btn ghost block" id="tImgPick"><i class="fa-solid fa-camera"></i> إضافة صور</button>
+        <input type="file" id="tImgFiles" accept="image/*" multiple hidden>
+        <div class="preview" id="tImgPrev"></div></div>
+      <div class="row-btns">
+        <button class="btn ok" id="saveTutor"><i class="fa-solid fa-floppy-disk"></i> حفظ</button>
+        <button class="btn ghost" data-close>إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- حصة -->
+  <div class="sheet-wrap" id="sessionModal">
+    <div class="sheet">
+      <h2>تسجيل حصة</h2>
+      <div class="two">
+        <div class="field"><label for="sDate">التاريخ</label><input type="date" id="sDate"></div>
+        <div class="field"><label for="sTime">الوقت</label><input type="time" id="sTime"></div>
+      </div>
+      <div class="two">
+        <div class="field"><label for="sDur">المدة (دقيقة)</label><input type="number" id="sDur" min="5" value="60" inputmode="numeric"></div>
+        <div class="field"><label for="sStatus">الحالة</label>
+          <select id="sStatus"><option value="present">حضرتُ الحصة</option><option value="teacher_absent">غاب الأستاذ / أُلغيت منه</option><option value="me_absent">غبتُ أنا</option></select></div>
+      </div>
+      <div class="field"><label for="sNote">ملاحظة (ماذا دُرِّس، من حضر...)</label><textarea id="sNote" rows="2"></textarea></div>
+      <div class="field"><label>صور إثبات (الدفتر، السبورة، رسالة...)</label>
+        <button class="btn ghost block" id="sImgPick"><i class="fa-solid fa-camera"></i> إضافة صور</button>
+        <input type="file" id="sImgFiles" accept="image/*" multiple hidden>
+        <div class="preview" id="sImgPrev"></div></div>
+      <div class="row-btns">
+        <button class="btn ok" id="saveSession"><i class="fa-solid fa-floppy-disk"></i> حفظ الحصة</button>
+        <button class="btn ghost" data-close>إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- دفعة -->
+  <div class="sheet-wrap" id="payModal">
+    <div class="sheet">
+      <h2>تسجيل دفعة</h2>
+      <div class="two">
+        <div class="field"><label for="pDate">تاريخ الدفع</label><input type="date" id="pDate"></div>
+        <div class="field"><label for="pAmount">المبلغ (دج) <span class="req">*</span></label><input type="number" id="pAmount" min="0" inputmode="numeric"></div>
+      </div>
+      <div class="field" id="pSessionsBox"><label for="pSessions">عدد الحصص التي دفعتَ ثمنها</label><input type="number" id="pSessions" min="1" inputmode="numeric"></div>
+      <div class="two" id="pPeriodBox" hidden>
+        <div class="field"><label for="pFrom">يغطي من</label><input type="date" id="pFrom"></div>
+        <div class="field"><label for="pTo">إلى</label><input type="date" id="pTo"></div>
+      </div>
+      <div class="field"><label for="pMethod">طريقة الدفع</label>
+        <select id="pMethod"><option>نقدًا</option><option>تحويل بريدي (CCP)</option><option>تحويل بنكي</option><option>أخرى</option></select></div>
+      <div class="field"><label for="pNote">ملاحظة (من استلم المبلغ...)</label><textarea id="pNote" rows="2"></textarea></div>
+      <div class="field"><label>صورة الوصل أو إثبات الدفع</label>
+        <button class="btn ghost block" id="pImgPick"><i class="fa-solid fa-camera"></i> إضافة صور</button>
+        <input type="file" id="pImgFiles" accept="image/*" multiple hidden>
+        <div class="preview" id="pImgPrev"></div></div>
+      <div class="row-btns">
+        <button class="btn ok" id="savePay"><i class="fa-solid fa-floppy-disk"></i> حفظ الدفعة</button>
+        <button class="btn ghost" data-close>إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- التقرير -->
+  <div class="sheet-wrap" id="reportModal">
+    <div class="sheet">
+      <h2>تقرير الإثبات</h2>
+      <div id="reportBody"></div>
+      <div class="row-btns" style="margin-top:1rem">
+        <button class="btn" id="copyRep"><i class="fa-solid fa-copy"></i> نسخ كنص</button>
+        <button class="btn ok" id="shareRep" hidden><i class="fa-solid fa-share-nodes"></i> مشاركة</button>
+        <button class="btn ghost" id="printRep"><i class="fa-solid fa-print"></i> طباعة / PDF</button>
+        <button class="btn ghost" data-close>إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- عرض صورة -->
+  <div class="sheet-wrap lightbox" id="lightbox">
+    <div style="text-align:center;width:100%">
+      <img id="lbImg" alt="صورة">
+      <div><a class="btn ok" id="lbDownload" download="إثبات.jpg"><i class="fa-solid fa-download"></i> تحميل</a>
+        <button class="btn ghost" data-close>إغلاق</button></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    const { $, h, i } = Z;
+    const STATUS = { present: 'حضرتُ', teacher_absent: 'غاب الأستاذ', me_absent: 'غبتُ' };
+    const BADGE = { present: 'ok', teacher_absent: 'danger', me_absent: '' };
+    let tutors = [], sessions = [], payments = [], cur = null, tab = 'sessions';
+
+    const fmt = (d) => d ? Z.fmtDate(Z.parseDay(d)) : '—';
+    const money = (n) => Number(n || 0).toLocaleString('ar-DZ') + ' دج';
+    const tutor = () => tutors.find((t) => t.id === cur);
+
+    /* ---------- منتقي الصور ---------- */
+    function picker(prefix) {
+      let imgs = [];
+      const prev = $(prefix + 'ImgPrev');
+      const draw = () => {
+        prev.innerHTML = '';
+        imgs.forEach((src, n) => prev.append(h('div', { class: 'p' }, h('img', { src, alt: 'صورة ' + (n + 1) }),
+          h('button', { 'aria-label': 'حذف', text: '×', onclick: () => { imgs.splice(n, 1); draw(); } }))));
+      };
+      $(prefix + 'ImgPick').onclick = () => $(prefix + 'ImgFiles').click();
+      $(prefix + 'ImgFiles').onchange = async (e) => {
+        const files = Array.from(e.target.files); e.target.value = '';
+        $(prefix + 'ImgPick').disabled = true;
+        for (const f of files) { try { imgs.push(await Z.compress(f, 1600, 0.82)); } catch (err) { Z.toast('تعذّر قراءة صورة', 'err'); } }
+        $(prefix + 'ImgPick').disabled = false; draw();
+      };
+      return { get: () => imgs, set: (a) => { imgs = a.slice(); draw(); } };
+    }
+    const tImgs = picker('t'), sImgs = picker('s'), pImgs = picker('p');
+
+    function openImage(src) { $('lbImg').src = src; $('lbDownload').href = src; Z.open('lightbox'); }
+    const thumbs = (arr) => arr && arr.length ? h('div', { class: 'thumbs' }, arr.map((src) => h('img', { src, alt: 'إثبات', loading: 'lazy', onclick: () => openImage(src) }))) : null;
+
+    /* ---------- الحسابات ---------- */
+    function calc(t) {
+      const S = sessions.filter((s) => s.tutorId === t.id).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+      const P = payments.filter((p) => p.tutorId === t.id).sort((a, b) => a.date.localeCompare(b.date));
+      const present = S.filter((s) => s.status === 'present').length;
+      const tAbs = S.filter((s) => s.status === 'teacher_absent').length;
+      const mAbs = S.filter((s) => s.status === 'me_absent').length;
+      const paid = P.reduce((a, p) => a + (Number(p.amount) || 0), 0);
+      const c = { S, P, present, tAbs, mAbs, paid, status: null };
+      const today = Z.dayKey();
+
+      if (!P.length) { c.status = { level: '', title: 'لا توجد دفعات مسجّلة', detail: 'سجّل أول دفعة مع صورة الوصل.' }; return c; }
+
+      if (t.mode === 'sessions') {
+        c.bought = P.reduce((a, p) => a + (Number(p.sessions) || 0), 0);
+        c.remaining = c.bought - present;
+        const base = 'دفعتَ ثمن ' + c.bought + ' حصة، وحضرتَ ' + present + '.';
+        const comp = tAbs ? ' حصص غاب فيها الأستاذ (' + tAbs + ') لا تُحسب عليك.' : '';
+        if (c.remaining > 2) c.status = { level: 'ok', title: 'متبقٍّ لك ' + c.remaining + ' حصة', detail: base + comp };
+        else if (c.remaining > 0) c.status = { level: 'warn', title: 'بقيت ' + c.remaining + ' حصة فقط', detail: base + comp };
+        else c.status = { level: 'bad', title: 'استُهلكت الحصص المدفوعة', detail: base + comp };
+      } else {
+        const lastP = P.filter((p) => p.periodEnd).sort((a, b) => b.periodEnd.localeCompare(a.periodEnd))[0];
+        if (!lastP) { c.status = { level: 'warn', title: 'حدّد فترة الاشتراك', detail: 'أضف تاريخ بداية ونهاية لكل دفعة شهرية.' }; return c; }
+        const from = lastP.periodStart || lastP.date;
+        const months = Math.max(1, Math.round((Z.parseDay(lastP.periodEnd) - Z.parseDay(from)) / (30 * 864e5)));
+        const promised = (Number(t.perMonth) || 0) * months;
+        const held = S.filter((s) => s.status === 'present' && s.date >= from && s.date <= lastP.periodEnd).length;
+        c.held = held; c.promised = promised;
+        const owed = promised ? Math.max(0, promised - held) : 0;
+        const base = 'حضرتَ ' + held + (promised ? ' من ' + promised + ' حصة موعودة.' : ' حصة في هذه الفترة.');
+        const owe = owed ? ' بقي لك ' + owed + ' حصة لم تُعطَ.' : '';
+        if (today <= lastP.periodEnd) c.status = { level: 'ok', title: 'مدفوع حتى ' + fmt(lastP.periodEnd), detail: base + owe };
+        else c.status = { level: owed ? 'bad' : 'warn', title: 'انتهت المدة في ' + fmt(lastP.periodEnd), detail: base + owe };
+      }
+      return c;
+    }
+
+    /* ---------- العرض ---------- */
+    function renderChips() {
+      const box = $('tutorChips'); box.innerHTML = '';
+      tutors.forEach((t) => box.append(h('button', { class: 'chip' + (t.id === cur ? ' on' : ''), text: t.name, onclick: () => { cur = t.id; render(); } })));
+      box.append(h('button', { class: 'chip', onclick: () => openTutor() }, i('plus'), ' إضافة'));
+    }
+
+    function render() {
+      renderChips();
+      const box = $('main'); box.innerHTML = '';
+      const t = tutor();
+      if (!t) {
+        box.append(h('div', { class: 'card empty' }, i('receipt'),
+          h('p', { text: 'ابدأ بتسجيل الأستاذ أو المدرسة، ثم سجّل كل حصة وكل دفعة مع صورة الوصل.' }),
+          h('button', { class: 'btn', style: 'margin-top:.8rem', onclick: () => openTutor() }, i('plus'), ' إضافة أستاذ أو مدرسة')));
+        return;
+      }
+      const c = calc(t), st = c.status;
+      box.append(h('section', { class: 'status ' + st.level, 'aria-live': 'polite' },
+        h('small', { class: 'muted', text: t.name + (t.subject ? ' · ' + t.subject : '') }),
+        h('h2', { text: st.title }), h('p', { text: st.detail }),
+        t.mode === 'sessions' && c.bought ? h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.min(100, Math.round(c.present / c.bought * 100)) + '%' })) : null));
+
+      box.append(h('div', { class: 'stats' },
+        h('div', { class: 'stat' }, h('b', { text: money(c.paid) }), h('span', { text: 'مجموع المدفوع' })),
+        h('div', { class: 'stat' }, h('b', { text: c.present }), h('span', { text: 'حصص حضرتها' })),
+        h('div', { class: 'stat' }, h('b', { text: c.tAbs }), h('span', { text: 'غياب الأستاذ' }))));
+
+      box.append(h('div', { class: 'acts' },
+        h('button', { class: 'btn', onclick: () => openSession() }, i('calendar-check'), 'حصة'),
+        h('button', { class: 'btn', onclick: () => openPay() }, i('money-bill-wave'), 'دفعة'),
+        h('button', { class: 'btn ok', onclick: () => openReport() }, i('file-shield'), 'تقرير الإثبات')));
+
+      box.append(h('div', { class: 'seg' }, [['sessions', 'الحصص'], ['pays', 'المدفوعات'], ['terms', 'الاتفاق']].map(([k, l]) =>
+        h('button', { class: tab === k ? 'on' : '', text: l, onclick: () => { tab = k; render(); } }))));
+
+      const card = h('section', { class: 'card' });
+      if (tab === 'sessions') {
+        if (!c.S.length) card.append(h('div', { class: 'empty' }, i('calendar'), 'لا توجد حصص مسجّلة.'));
+        [...c.S].reverse().forEach((s) => card.append(h('div', { class: 'rec ' + s.status },
+          h('div', { class: 'rec-top' }, h('b', { text: fmt(s.date) + (s.time ? ' · ' + s.time : '') + ' · ' + (s.duration || 60) + ' د' }),
+            h('span', { class: 'badge ' + BADGE[s.status], text: STATUS[s.status] })),
+          s.note ? h('p', { text: s.note }) : null, thumbs(s.images),
+          h('div', { class: 'item-meta' }, 'سُجّلت ' + new Date(s.createdAt).toLocaleString('ar-DZ'),
+            h('button', { class: 'btn ghost sm', style: 'margin-inline-start:.5rem', 'aria-label': 'حذف', onclick: async () => { if (await Z.confirm('حذف هذه الحصة؟')) { await Z.db.delete('sessions', s.id); load(); } } }, i('trash'))))));
+      } else if (tab === 'pays') {
+        if (!c.P.length) card.append(h('div', { class: 'empty' }, i('money-bill'), 'لا توجد دفعات مسجّلة.'));
+        [...c.P].reverse().forEach((p) => card.append(h('div', { class: 'rec pay' },
+          h('div', { class: 'rec-top' }, h('b', { text: fmt(p.date) + ' · ' + money(p.amount) }), h('span', { class: 'badge', text: p.method })),
+          h('p', { text: (p.sessions ? 'ثمن ' + p.sessions + ' حصة. ' : '') + (p.periodEnd ? 'يغطي من ' + fmt(p.periodStart) + ' إلى ' + fmt(p.periodEnd) + '. ' : '') + (p.note || '') }),
+          thumbs(p.images),
+          h('div', { class: 'item-meta' }, 'سُجّلت ' + new Date(p.createdAt).toLocaleString('ar-DZ'),
+            h('button', { class: 'btn ghost sm', style: 'margin-inline-start:.5rem', 'aria-label': 'حذف', onclick: async () => { if (await Z.confirm('حذف هذه الدفعة؟')) { await Z.db.delete('payments', p.id); load(); } } }, i('trash'))))));
+      } else {
+        card.append(
+          h('p', {}, h('b', { text: 'المكان: ' }), t.place || '—'),
+          h('p', {}, h('b', { text: 'نوع الاشتراك: ' }), t.mode === 'monthly' ? 'شهري (' + (t.perMonth || '؟') + ' حصة موعودة شهريًا)' : 'باقة حصص'),
+          h('p', {}, h('b', { text: 'السعر: ' }), t.price ? money(t.price) + (t.mode === 'monthly' ? ' شهريًا' : ' للحصة') : '—'),
+          h('p', {}, h('b', { text: 'بدأت الدروس: ' }), fmt(t.startDate)),
+          h('p', {}, h('b', { text: 'شروط الاتفاق: ' }), t.terms || 'لم تُسجَّل بعد'),
+          thumbs(t.agreementImages),
+          h('div', { class: 'row-btns', style: 'margin:.8rem 0' },
+            h('button', { class: 'btn ghost', onclick: () => openTutor(t) }, i('pen'), ' تعديل'),
+            h('button', { class: 'btn danger', onclick: async () => { if (await Z.confirm('حذف ' + t.name + ' وكل حصصه ودفعاته؟')) { for (const s of sessions.filter((x) => x.tutorId === t.id)) await Z.db.delete('sessions', s.id); for (const p of payments.filter((x) => x.tutorId === t.id)) await Z.db.delete('payments', p.id); await Z.db.delete('tutors', t.id); cur = null; load(); } } }, i('trash'), ' حذف')),
+          h('div', { class: 'tip' }, h('b', { text: 'كيف تقوّي إثباتك؟' }),
+            h('ul', {}, h('li', { text: 'صوّر الوصل أو رسالة التحويل في نفس يوم الدفع.' }),
+              h('li', { text: 'اطلب من الأستاذ كتابة الاتفاق (عدد الحصص، السعر، التعويض) ولو في رسالة.' }),
+              h('li', { text: 'سجّل كل حصة في يومها، وسجّل غياب الأستاذ مع رسالته إن وُجدت.' }),
+              h('li', { text: 'احتفظ بالأسماء التي حضرت معك كشهود.' }),
+              h('li', { text: 'هذا السجل يدعم موقفك لكنه لا يغني عن وصل موقّع أو اتفاق مكتوب.' }))));
+      }
+      box.append(card);
+    }
+
+    async function load() {
+      [tutors, sessions, payments] = await Promise.all([Z.db.getAll('tutors'), Z.db.getAll('sessions'), Z.db.getAll('payments')]);
+      if (!tutors.some((t) => t.id === cur)) cur = tutors.length ? tutors[0].id : null;
+      render();
+    }
+
+    /* ---------- نماذج ---------- */
+    function modeUI() {
+      const m = $('tMode').value === 'monthly';
+      $('perMonthBox').hidden = !m;
+      $('tPriceLbl').textContent = m ? 'السعر الشهري (دج)' : 'سعر الحصة (دج)';
+    }
+    $('tMode').onchange = modeUI;
+    function openTutor(t) {
+      $('tutorModalTitle').textContent = t ? 'تعديل البيانات' : 'إضافة أستاذ أو مدرسة';
+      $('tId').value = t ? t.id : ''; $('tName').value = t ? t.name : ''; $('tSubject').value = t ? t.subject || '' : '';
+      $('tPlace').value = t && t.place ? t.place : 'مدرسة خاصة'; $('tMode').value = t ? t.mode : 'sessions';
+      $('tPrice').value = t && t.price ? t.price : ''; $('tPerMonth').value = t && t.perMonth ? t.perMonth : '';
+      $('tStart').value = t ? t.startDate || '' : ''; $('tTerms').value = t ? t.terms || '' : '';
+      tImgs.set(t ? t.agreementImages || [] : []); modeUI(); Z.open('tutorModal');
+    }
+    $('saveTutor').onclick = async () => {
+      const name = $('tName').value.trim();
+      if (!name) return Z.toast('اكتب اسم الأستاذ أو المدرسة', 'err');
+      const id = Number($('tId').value);
+      const old = id ? tutors.find((x) => x.id === id) : null;
+      const rec = { ...(old || { createdAt: new Date().toISOString() }), name, subject: $('tSubject').value.trim(), place: $('tPlace').value, mode: $('tMode').value,
+        price: Number($('tPrice').value) || 0, perMonth: Number($('tPerMonth').value) || 0, startDate: $('tStart').value || null,
+        terms: $('tTerms').value.trim(), agreementImages: tImgs.get() };
+      try {
+        if (old) await Z.db.put('tutors', rec); else cur = await Z.db.add('tutors', rec);
+      } catch (e) { return Z.toast('المساحة ممتلئة، احذف بعض الصور القديمة', 'err'); }
+      Z.close('tutorModal'); Z.toast('تم الحفظ', 'ok'); load();
+    };
+
+    function openSession() {
+      $('sDate').value = Z.dayKey(); $('sTime').value = ''; $('sDur').value = 60; $('sStatus').value = 'present'; $('sNote').value = ''; sImgs.set([]);
+      Z.open('sessionModal');
+    }
+    $('saveSession').onclick = async () => {
+      if (!$('sDate').value) return Z.toast('اختر التاريخ', 'err');
+      try {
+        await Z.db.add('sessions', { tutorId: cur, date: $('sDate').value, time: $('sTime').value || null, duration: Number($('sDur').value) || 60,
+          status: $('sStatus').value, note: $('sNote').value.trim(), images: sImgs.get(), createdAt: new Date().toISOString() });
+      } catch (e) { return Z.toast('المساحة ممتلئة، احذف بعض الصور القديمة', 'err'); }
+      Z.close('sessionModal'); Z.toast('سُجّلت الحصة', 'ok'); load();
+    };
+
+    function openPay() {
+      const t = tutor(), monthly = t.mode === 'monthly';
+      $('pSessionsBox').hidden = monthly; $('pPeriodBox').hidden = !monthly;
+      $('pDate').value = Z.dayKey(); $('pAmount').value = t.price || ''; $('pSessions').value = ''; $('pFrom').value = Z.dayKey(); $('pTo').value = '';
+      $('pMethod').value = 'نقدًا'; $('pNote').value = ''; pImgs.set([]);
+      Z.open('payModal');
+    }
+    $('savePay').onclick = async () => {
+      const t = tutor(), monthly = t.mode === 'monthly';
+      const amount = Number($('pAmount').value);
+      if (!$('pDate').value || !(amount > 0)) return Z.toast('أدخل التاريخ والمبلغ', 'err');
+      if (monthly && (!$('pFrom').value || !$('pTo').value || $('pTo').value < $('pFrom').value)) return Z.toast('حدّد فترة الاشتراك بشكل صحيح', 'err');
+      if (!monthly && !(Number($('pSessions').value) > 0)) return Z.toast('أدخل عدد الحصص المدفوعة', 'err');
+      try {
+        await Z.db.add('payments', { tutorId: cur, date: $('pDate').value, amount, sessions: monthly ? null : Number($('pSessions').value),
+          periodStart: monthly ? $('pFrom').value : null, periodEnd: monthly ? $('pTo').value : null, method: $('pMethod').value,
+          note: $('pNote').value.trim(), images: pImgs.get(), createdAt: new Date().toISOString() });
+      } catch (e) { return Z.toast('المساحة ممتلئة، احذف بعض الصور القديمة', 'err'); }
+      Z.close('payModal'); Z.toast('سُجّلت الدفعة', 'ok'); load();
+    };
+
+    /* ---------- التقرير ---------- */
+    let reportText = '';
+    function openReport() {
+      const t = tutor(), c = calc(t), body = $('reportBody'); body.innerHTML = '';
+      const now = new Date().toLocaleString('ar-DZ');
+      const L = [];
+      L.push('تقرير تسجيل الدروس الخصوصية (تطبيق فكرني)', 'تاريخ إنشاء التقرير: ' + now, '');
+      L.push('الأستاذ/الجهة: ' + t.name + (t.subject ? ' - ' + t.subject : '') + ' - ' + (t.place || ''));
+      L.push('نوع الاشتراك: ' + (t.mode === 'monthly' ? 'شهري، ' + (t.perMonth || '؟') + ' حصة موعودة شهريًا' : 'باقة حصص') + (t.price ? ' - السعر ' + money(t.price) : ''));
+      L.push('بدء الدروس: ' + fmt(t.startDate)); if (t.terms) L.push('شروط الاتفاق: ' + t.terms);
+      L.push('', 'المدفوعات (' + c.P.length + '):');
+      c.P.forEach((p, n) => L.push((n + 1) + ') ' + fmt(p.date) + ' - ' + money(p.amount) + ' - ' + p.method + (p.sessions ? ' - ثمن ' + p.sessions + ' حصة' : '') + (p.periodEnd ? ' - يغطي ' + fmt(p.periodStart) + ' إلى ' + fmt(p.periodEnd) : '') + (p.images && p.images.length ? ' - مرفق وصل' : '') + (p.note ? ' - ' + p.note : '')));
+      L.push('', 'الحصص (' + c.S.length + '):');
+      c.S.forEach((s, n) => L.push((n + 1) + ') ' + fmt(s.date) + (s.time ? ' ' + s.time : '') + ' - ' + STATUS[s.status] + (s.note ? ' - ' + s.note : '')));
+      L.push('', 'الخلاصة:', 'مجموع المدفوع: ' + money(c.paid), 'حصص حضرتُها: ' + c.present + ' | غاب فيها الأستاذ: ' + c.tAbs + ' | غبتُ: ' + c.mAbs, c.status.title + ' - ' + c.status.detail);
+      reportText = L.join('\n');
+
+      const table = (heads, rows) => h('table', {}, h('thead', {}, h('tr', {}, heads.map((x) => h('th', { text: x })))), h('tbody', {}, rows));
+      body.append(
+        h('h2', { style: 'text-align:center;color:#5236c4', text: 'تقرير تسجيل الدروس الخصوصية' }),
+        h('p', { style: 'text-align:center;color:#6f6a8a', text: 'أُنشئ بتاريخ ' + now + ' · تطبيق فكرني' }),
+        h('h3', { text: 'بيانات الاتفاق' }),
+        h('p', {}, h('b', { text: 'الأستاذ/الجهة: ' }), t.name + (t.subject ? ' - ' + t.subject : '') + ' (' + (t.place || '') + ')'),
+        h('p', {}, h('b', { text: 'الاشتراك: ' }), (t.mode === 'monthly' ? 'شهري، ' + (t.perMonth || '؟') + ' حصة موعودة شهريًا' : 'باقة حصص') + (t.price ? ' · ' + money(t.price) : '') + ' · بدأ ' + fmt(t.startDate)),
+        t.terms ? h('p', {}, h('b', { text: 'الشروط: ' }), t.terms) : null,
+        t.agreementImages && t.agreementImages.length ? h('div', { class: 'imgs' }, t.agreementImages.map((s) => h('img', { src: s, alt: 'اتفاق' }))) : null,
+        h('h3', { text: 'المدفوعات (' + c.P.length + ')' }),
+        c.P.length ? table(['التاريخ', 'المبلغ', 'التفاصيل', 'الوصل'], c.P.map((p) => h('tr', {},
+          h('td', { text: fmt(p.date) }), h('td', { text: money(p.amount) }),
+          h('td', { text: p.method + (p.sessions ? ' · ' + p.sessions + ' حصة' : '') + (p.periodEnd ? ' · ' + fmt(p.periodStart) + ' إلى ' + fmt(p.periodEnd) : '') + (p.note ? ' · ' + p.note : '') }),
+          h('td', {}, p.images && p.images.length ? h('div', { class: 'imgs' }, p.images.map((s) => h('img', { src: s, alt: 'وصل' }))) : '—')))) : h('p', { text: 'لا توجد دفعات.' }),
+        h('h3', { text: 'الحصص (' + c.S.length + ')' }),
+        c.S.length ? table(['التاريخ', 'الحالة', 'ملاحظة'], c.S.map((s) => h('tr', {},
+          h('td', { text: fmt(s.date) + (s.time ? ' ' + s.time : '') }), h('td', { text: STATUS[s.status] }),
+          h('td', {}, s.note || '', s.images && s.images.length ? h('div', { class: 'imgs' }, s.images.map((x) => h('img', { src: x, alt: 'إثبات' }))) : null)))) : h('p', { text: 'لا توجد حصص.' }),
+        h('h3', { text: 'الخلاصة' }),
+        h('div', { class: 'sum' },
+          h('p', { text: 'مجموع المدفوع: ' + money(c.paid) }),
+          h('p', { text: 'حصص حضرتُها: ' + c.present + ' · غاب فيها الأستاذ: ' + c.tAbs + ' · غبتُ: ' + c.mAbs }),
+          h('p', {}, h('b', { text: c.status.title + '. ' }), c.status.detail)));
+      Z.open('reportModal');
+    }
+    $('copyRep').onclick = async () => {
+      try { await navigator.clipboard.writeText(reportText); Z.toast('تم النسخ', 'ok'); }
+      catch (e) { const ta = h('textarea', { style: 'position:fixed;opacity:0' }); ta.value = reportText; document.body.append(ta); ta.select(); try { document.execCommand('copy'); Z.toast('تم النسخ', 'ok'); } catch (x) { Z.toast('تعذّر النسخ', 'err'); } ta.remove(); }
+    };
+    if (navigator.share) $('shareRep').hidden = false;
+    $('shareRep').onclick = async () => { try { await navigator.share({ title: 'تقرير الدروس الخصوصية', text: reportText }); } catch (e) {} };
+    $('printRep').onclick = () => window.print();
+
+    Z.db.init().then(load).catch(() => { $('main').innerHTML = ''; $('main').append(h('div', { class: 'empty', text: 'تعذّر فتح قاعدة البيانات. حدّث الصفحة.' })); });
+  </script>
+</body>
+</html>

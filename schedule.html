@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css">
   <style>
+    .page{padding-bottom:2rem}
     .tbl-wrap{overflow-x:auto}
     .sch{width:100%;min-width:370px;border-collapse:separate;border-spacing:3px;table-layout:fixed}
     .sch th{background:var(--hero);color:#fff;font-size:.78rem;padding:.45rem .1rem;border-radius:9px}
@@ -32,7 +33,7 @@
   <header class="hero">
     <div class="hero-bar">
       <div class="brand"><span class="brand-logo" aria-hidden="true">📅</span><span>الجدول</span></div>
-      <button class="icon-btn" data-theme-toggle></button>
+      <div style="display:flex;gap:.5rem"><a class="icon-btn" href="index.html" aria-label="القائمة الرئيسية"><i class="fa-solid fa-grip"></i></a><button class="icon-btn" data-theme-toggle></button></div>
     </div>
     <h1>جدول استعمال الزمن 🇩🇿</h1>
     <p class="hero-sub">اضغط أي خانة لاختيار المادة</p>
@@ -322,7 +323,7 @@
       catch (e) { /* أغلق المستخدم نافذة المشاركة */ }
     };
 
-    Z.nav('schedule'); render(); updateNow();
+    render(); updateNow();
     setInterval(() => { render(); updateNow(); }, 60000);
   </script>
 </body>

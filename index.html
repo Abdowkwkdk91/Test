@@ -12,40 +12,17 @@
     body{display:flex;flex-direction:column;min-height:100vh}
     .page{flex:1;width:100%;padding-bottom:1.5rem}
     .entry{
-      display:flex;align-items:center;gap:1rem;min-height:96px;padding:1rem;margin-bottom:1rem;width:100%;
-      background:var(--card);color:var(--text);text-decoration:none;border:1px solid var(--line);text-align:start;
-      border-radius:22px;box-shadow:var(--shadow);transition:transform .12s;cursor:pointer;font:inherit;
+      display:flex;align-items:center;gap:1rem;min-height:104px;padding:1.1rem;margin-bottom:1rem;
+      background:var(--card);color:var(--text);text-decoration:none;border:1px solid var(--line);
+      border-radius:22px;box-shadow:var(--shadow);transition:transform .12s;
     }
     .entry:active{transform:scale(.98)}
-    .entry.ai{background:var(--btn);color:#fff;border-color:transparent}
-    .entry.ai .entry-desc{color:rgba(255,255,255,.85)}
-    .entry.ai .entry-ico{background:rgba(255,255,255,.2)}
-    .entry.ai .chev{border-color:#fff}
-    .entry-ico{width:60px;height:60px;border-radius:18px;background:var(--soft);display:grid;place-items:center;font-size:1.9rem;flex-shrink:0}
+    .entry-ico{width:64px;height:64px;border-radius:20px;background:var(--soft);display:grid;place-items:center;font-size:2rem;flex-shrink:0}
     .entry-text{flex:1}
-    .entry-title{font-size:1.25rem;font-weight:800}
-    .entry-desc{font-size:.93rem;color:var(--muted);line-height:1.5}
+    .entry-title{font-size:1.3rem;font-weight:800}
+    .entry-desc{font-size:.95rem;color:var(--muted);line-height:1.5}
     .chev{width:10px;height:10px;border:solid var(--primary);border-width:0 3px 3px 0;transform:rotate(135deg);flex-shrink:0}
     .foot{text-align:center;color:var(--muted);font-size:.9rem;padding:1rem 1rem calc(1.2rem + env(safe-area-inset-bottom,0px))}
-
-    /* المحادثة */
-    .chat{height:min(88vh,720px);display:flex;flex-direction:column;padding-bottom:.8rem}
-    .chat-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.6rem}
-    .chat-head h2{margin:0}
-    .chat-head .row-btns{flex:0;flex-wrap:nowrap}
-    .msgs{flex:1;overflow-y:auto;padding:.3rem .1rem;display:flex;flex-direction:column;gap:.6rem}
-    .b{max-width:88%;padding:.65rem .9rem;border-radius:16px;white-space:pre-wrap;word-break:break-word;line-height:1.8}
-    .b.user{align-self:flex-start;background:var(--btn);color:#fff;border-end-start-radius:4px}
-    .b.bot{align-self:flex-end;background:var(--bg);border-end-end-radius:4px}
-    .b.err{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)}
-    .sugg{display:flex;gap:.5rem;overflow-x:auto;padding:.5rem 0;scrollbar-width:none}
-    .sugg::-webkit-scrollbar{display:none}
-    .composer{display:flex;gap:.5rem;align-items:flex-end}
-    .composer textarea{flex:1;min-height:46px;max-height:120px}
-    .key-status{font-size:.9rem;margin:.4rem 0 .8rem;min-height:1.4rem}
-    .key-status.ok{color:var(--ok)} .key-status.err{color:var(--danger)}
-    .help{font-size:.88rem;color:var(--muted);margin-top:.3rem}
-    .help a{color:var(--primary);font-weight:700}
   </style>
 </head>
 <body>
@@ -59,14 +36,6 @@
   </header>
 
   <main class="page">
-    <button class="entry ai" id="openChat">
-      <span class="entry-ico" aria-hidden="true">🤖</span>
-      <span class="entry-text">
-        <span class="entry-title">المساعد الذكي</span><br>
-        <span class="entry-desc">اسأله عن أي درس، أو اطلب خطة مراجعة واختبارًا</span>
-      </span>
-      <span class="chev" aria-hidden="true"></span>
-    </button>
     <a class="entry" href="lessons.html">
       <span class="entry-ico" aria-hidden="true">📚</span>
       <span class="entry-text">
@@ -83,97 +52,14 @@
       </span>
       <span class="chev" aria-hidden="true"></span>
     </a>
-    <a class="entry" href="private.html">
-      <span class="entry-ico" aria-hidden="true">🧾</span>
-      <span class="entry-text">
-        <span class="entry-title">الدروس الخصوصية</span><br>
-        <span class="entry-desc">سجّل حصصك ودفعاتك واحتفظ بإثباتاتك</span>
-      </span>
-      <span class="chev" aria-hidden="true"></span>
-    </a>
   </main>
 
   <footer class="foot">© 2025 فكرني</footer>
 
-  <!-- المحادثة -->
-  <div class="sheet-wrap" id="chatModal">
-    <div class="sheet chat">
-      <div class="chat-head">
-        <h2>🤖 المساعد الذكي</h2>
-        <div class="row-btns">
-          <button class="btn ghost icon" id="newChat" aria-label="محادثة جديدة"><i class="fa-solid fa-rotate-right"></i></button>
-          <button class="btn ghost icon" data-close aria-label="إغلاق">×</button>
-        </div>
-      </div>
-      <div class="msgs" id="msgs" aria-live="polite"></div>
-      <div class="sugg" id="sugg"></div>
-      <div class="composer">
-        <textarea id="chatInput" rows="1" placeholder="اكتب سؤالك..." aria-label="سؤالك"></textarea>
-        <button class="btn" id="chatSend" aria-label="إرسال"><i class="fa-solid fa-paper-plane"></i></button>
-      </div>
-    </div>
-  </div>
-
-  <script src="config.js"></script>
   <script src="app.js"></script>
   <script>
-    const { $, h } = Z;
     const hr = new Date().getHours();
-    $('greet').textContent = (hr < 12 ? 'صباح الخير' : hr < 18 ? 'مساء الخير' : 'مساء النور') + ' 👋';
-
-    const SYSTEM = 'أنت "فكرني"، مساعد دراسي ودود للتلاميذ الجزائريين. أجب بالعربية الواضحة وباختصار، اشرح بخطوات بسيطة مع مثال، وراعِ المنهاج الجزائري عند الحاجة. لا تستعمل جداول، وتجنّب رموز التنسيق المعقدة.';
-    let history = [], busy = false;
-
-    const clean = (t) => t.replace(/\*\*/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[*-]\s+/gm, '• ');
-    function bubble(role, text) {
-      const b = h('div', { class: 'b ' + role, text }); $('msgs').append(b); $('msgs').scrollTop = $('msgs').scrollHeight; return b;
-    }
-    function welcome() {
-      $('msgs').innerHTML = ''; history = [];
-      bubble('bot', 'مرحبًا! أنا مساعدك الدراسي. اسألني عن أي درس، أو اطلب مني شرحًا أو اختبارًا أو خطة مراجعة.');
-    }
-
-    async function send(text) {
-      text = (text || '').trim();
-      if (!text || busy) return;
-      busy = true; $('chatSend').disabled = true; $('chatInput').value = ''; $('sugg').hidden = true;
-      history.push({ role: 'user', content: text });
-      bubble('user', text);
-      const wait = bubble('bot', '... جاري التفكير');
-      try {
-        let ctx = history.slice(-12); while (ctx.length && ctx[0].role !== 'user') ctx.shift();
-        const reply = await Z.ai.ask(ctx, { system: SYSTEM, maxTokens: 1500 });
-        history.push({ role: 'assistant', content: reply });
-        wait.textContent = clean(reply);
-      } catch (e) {
-        history.pop();
-        wait.className = 'b bot err'; wait.textContent = e.message;
-      } finally {
-        busy = false; $('chatSend').disabled = false; $('msgs').scrollTop = $('msgs').scrollHeight;
-      }
-    }
-
-    async function examPlanPrompt() {
-      await Z.db.init();
-      const subs = (await Z.db.getAll('subjects')).filter((s) => s.date && Z.parseDay(s.date) >= Z.startOfToday());
-      if (!subs.length) return 'ضع لي خطة مراجعة عامة لمدة أسبوع مع فترات راحة، لتلميذ في المنهاج الجزائري.';
-      subs.sort((a, b) => Z.parseDay(a.date) - Z.parseDay(b.date));
-      return 'اليوم ' + Z.dayKey() + '. امتحاناتي: ' + subs.map((s) => s.subject + ' يوم ' + s.date).join('، ') + '. ضع لي خطة مراجعة يومية مختصرة تناسب هذه المواعيد.';
-    }
-
-    const SUGG = [
-      ['اشرح لي درسًا', () => { $('chatInput').value = 'اشرح لي درس '; $('chatInput').focus(); }],
-      ['اختبرني', () => { $('chatInput').value = 'اختبرني بثلاثة أسئلة في مادة '; $('chatInput').focus(); }],
-      ['خطة مراجعة لامتحاناتي', async () => send(await examPlanPrompt())],
-      ['نصائح للحفظ', () => send('أعطني 5 نصائح عملية لحفظ الدروس بسرعة وعدم نسيانها.')]
-    ];
-    $('sugg').append(...SUGG.map(([l, f]) => h('button', { class: 'chip', text: l, onclick: f })));
-
-    if (!Z.ai.enabled()) $('openChat').hidden = true;
-    $('openChat').onclick = () => { if (!$('msgs').children.length) welcome(); Z.open('chatModal'); };
-    $('newChat').onclick = () => { welcome(); $('sugg').hidden = false; };
-    $('chatSend').onclick = () => send($('chatInput').value);
-    $('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send($('chatInput').value); } });
+    document.getElementById('greet').textContent = (hr < 12 ? 'صباح الخير' : hr < 18 ? 'مساء الخير' : 'مساء النور') + ' 👋';
   </script>
 </body>
 </html>

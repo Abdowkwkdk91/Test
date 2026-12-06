@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>فكرني - الرئيسية</title>
+  <script>(function(){var t=null;try{t=localStorage.getItem('zk_theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-bar">
+      <div class="brand"><span class="brand-logo" aria-hidden="true">📚</span><span>فكرني</span></div>
+      <div style="display:flex;gap:.5rem"><a class="icon-btn" href="index.html" aria-label="القائمة الرئيسية"><i class="fa-solid fa-grip"></i></a><button class="icon-btn" data-theme-toggle></button></div>
+    </div>
+    <h1 id="greet">أهلًا بك 👋</h1>
+    <p class="hero-sub">ماذا ستراجع اليوم؟</p>
+  </header>
+
+  <main class="page">
+    <section class="card next" aria-live="polite">
+      <small>الامتحان القادم</small>
+      <p class="name" id="nextName">--</p>
+      <div class="cd" id="cd">
+        <div><b id="d">00</b><span>يوم</span></div>
+        <div><b id="h">00</b><span>ساعة</span></div>
+        <div><b id="m">00</b><span>دقيقة</span></div>
+        <div><b id="s">00</b><span>ثانية</span></div>
+      </div>
+      <p id="nextHint" hidden></p>
+    </section>
+
+    <div class="stats">
+      <div class="stat"><b id="stSub">0</b><span>مواد</span></div>
+      <div class="stat"><b id="stLes">0</b><span>دروس</span></div>
+      <div class="stat"><b id="stDone">0</b><span>محفوظة</span></div>
+    </div>
+
+    <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-fire"></i> مذاكرتك اليوم</h2>
+      <div class="two" style="align-items:center">
+        <div><b id="stMin" style="font-size:1.6rem">0</b> <span class="muted">دقيقة</span><br>
+          <span class="muted">سلسلة: <b id="stStreak">0</b> يوم</span></div>
+        <a class="btn" href="timer.html"><i class="fa-solid fa-play"></i> ابدأ المؤقت</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-note-sticky"></i> ملاحظات سريعة</h2>
+      <div id="notes"><div class="empty"><span class="spin"></span></div></div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-calendar-days"></i> المواد والامتحانات</h2>
+      <div id="exams"><div class="empty"><span class="spin"></span></div></div>
+    </section>
+  </main>
+
+  <div class="sheet-wrap" id="examModal">
+    <div class="sheet">
+      <h2>تعديل تاريخ الامتحان</h2>
+      <input type="hidden" id="examId">
+      <div class="field"><label>المادة</label><input type="text" id="examName" disabled></div>
+      <div class="field"><label for="examDate">تاريخ الامتحان</label><input type="date" id="examDate"></div>
+      <div class="row-btns">
+        <button class="btn ok" id="saveExam"><i class="fa-solid fa-floppy-disk"></i> حفظ</button>
+        <button class="btn ghost" data-close>إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet-wrap" id="noteModal">
+    <div class="sheet">
+      <h2>تعديل الملاحظة</h2>
+      <input type="hidden" id="noteId">
+      <div class="field"><label for="noteText">نص الملاحظة</label><textarea id="noteText" rows="4"></textarea></div>
+      <div class="two">
+        <div class="field"><label for="noteDate">تاريخ التذكير</label><input type="date" id="noteDate"></div>
+        <div class="field"><label for="noteTime">وقت التذكير</label><input type="time" id="noteTime"></div>
+      </div>
+      <div class="row-btns">
+        <button class="btn ok" id="saveNote"><i class="fa-solid fa-floppy-disk"></i> حفظ</button>
+        <button class="btn ghost" data-close>إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    const { $, h, i } = Z;
+    let cdTimer = null;
+
+    (function greet() {
+      const hr = new Date().getHours();
+      $('greet').textContent = (hr < 12 ? 'صباح الخير' : hr < 18 ? 'مساء الخير' : 'مساء النور') + ' 👋';
+    })();
+
+    async function refresh() {
+      const [subjects, lessons, notes] = await Promise.all([
+        Z.db.getAll('subjects'), Z.db.getAll('lessons'), Z.db.getAll('notes')
+      ]);
+      $('stSub').textContent = subjects.length;
+      $('stLes').textContent = lessons.length;
+      $('stDone').textContent = lessons.filter((l) => l.done).length;
+      $('stMin').textContent = Z.study.today();
+      $('stStreak').textContent = Z.study.streak();
+      renderNext(subjects);
+      renderNotes(notes);
+      renderExams(subjects, lessons);
+    }
+
+    /* ---- العد التنازلي ---- */
+    function renderNext(subjects) {
+      clearInterval(cdTimer);
+      const t0 = Z.startOfToday();
+      const up = subjects.filter((s) => s.date && Z.parseDay(s.date) >= t0)
+        .sort((a, b) => Z.parseDay(a.date) - Z.parseDay(b.date));
+      const set = (d, hh, m, s) => { $('d').textContent = d; $('h').textContent = hh; $('m').textContent = m; $('s').textContent = s; };
+      const hint = $('nextHint');
+      if (!up.length) {
+        $('nextName').textContent = 'لا توجد امتحانات قادمة';
+        set('00', '00', '00', '00');
+        hint.hidden = false; hint.textContent = 'أضف تاريخ الامتحان عند إضافة المادة.';
+        return;
+      }
+      const ex = up[0], target = Z.parseDay(ex.date);
+      $('nextName').textContent = ex.subject + ' (' + ex.year + ')';
+      const tick = () => {
+        const dist = target - new Date();
+        if (dist <= 0) {
+          set('00', '00', '00', '00');
+          hint.hidden = false; hint.textContent = 'الامتحان اليوم، بالتوفيق 🍀';
+          clearInterval(cdTimer); return;
+        }
+        hint.hidden = true;
+        const p = (n) => String(n).padStart(2, '0');
+        set(p(Math.floor(dist / 864e5)), p(Math.floor(dist % 864e5 / 36e5)), p(Math.floor(dist % 36e5 / 6e4)), p(Math.floor(dist % 6e4 / 1e3)));
+      };
+      tick(); cdTimer = setInterval(tick, 1000);
+    }
+
+    /* ---- الملاحظات ---- */
+    function renderNotes(notes) {
+      const box = $('notes'); box.innerHTML = '';
+      if (!notes.length) {
+        box.append(h('div', { class: 'empty' }, i('lightbulb'), 'لا توجد ملاحظات. أضف واحدة من صفحة "إضافة".'));
+        return;
+      }
+      const today = Z.dayKey();
+      const due = (n) => n.reminderDate ? new Date(n.reminderDate + 'T' + (n.reminderTime || '23:59')) : null;
+      notes.sort((a, b) => (!!a.done - !!b.done) || ((due(a) || Infinity) - (due(b) || Infinity)) || (new Date(b.createdAt) - new Date(a.createdAt)));
+      notes.forEach((n) => {
+        const d = due(n);
+        const late = d && !n.done && d < new Date();
+        const isToday = n.reminderDate === today && !n.done && !late;
+        let meta = '';
+        if (n.reminderDate) meta = Z.fmtDate(Z.parseDay(n.reminderDate)) + (n.reminderTime ? ' · ' + n.reminderTime : '');
+        box.append(h('div', { class: 'item ' + (n.done ? 'done ' : '') + (late ? 'late' : isToday ? 'warn' : '') },
+          h('input', {
+            type: 'checkbox', class: 'check', 'aria-label': 'تمّت', checked: n.done ? true : null,
+            onchange: async (e) => { n.done = e.target.checked; await Z.db.put('notes', n); renderNotes(notes); }
+          }),
+          h('div', { class: 'item-main' },
+            h('p', { text: n.content }),
+            meta && h('span', { class: 'item-meta' }, i('bell'), ' ' + meta + (late ? ' · متأخرة' : isToday ? ' · اليوم' : ''))),
+          h('div', { class: 'item-actions' },
+            h('button', { class: 'btn ghost icon', 'aria-label': 'تعديل', onclick: () => openNote(n) }, i('pen')),
+            h('button', { class: 'btn ghost icon', 'aria-label': 'حذف', onclick: async () => {
+              if (await Z.confirm('حذف هذه الملاحظة؟')) { await Z.db.delete('notes', n.id); Z.toast('تم الحذف'); refresh(); }
+            } }, i('trash')))));
+      });
+    }
+    function openNote(n) {
+      $('noteId').value = n.id; $('noteText').value = n.content;
+      $('noteDate').value = n.reminderDate || ''; $('noteTime').value = n.reminderTime || '';
+      Z.open('noteModal');
+    }
+    $('saveNote').onclick = async () => {
+      const content = $('noteText').value.trim();
+      if (!content) return Z.toast('لا يمكن حفظ ملاحظة فارغة', 'err');
+      const n = await Z.db.get('notes', Number($('noteId').value));
+      n.content = content; n.reminderDate = $('noteDate').value || null; n.reminderTime = $('noteTime').value || null;
+      await Z.db.put('notes', n); Z.close('noteModal'); Z.toast('تم الحفظ', 'ok'); refresh();
+    };
+
+    /* ---- المواد والامتحانات ---- */
+    function renderExams(subjects, lessons) {
+      const box = $('exams'); box.innerHTML = '';
+      if (!subjects.length) {
+        box.append(h('div', { class: 'empty' }, i('book'), 'لا توجد مواد بعد. ابدأ بإضافة مادة.'));
+        return;
+      }
+      const t0 = Z.startOfToday();
+      subjects.sort((a, b) => (a.date ? Z.parseDay(a.date) : Infinity) - (b.date ? Z.parseDay(b.date) : Infinity));
+      subjects.forEach((s) => {
+        const days = s.date ? Math.round((Z.parseDay(s.date) - t0) / 864e5) : null;
+        const passed = days !== null && days < 0;
+        const cls = days === null ? 'tbd' : passed ? 'passed' : days <= 7 ? 'urgent' : '';
+        const label = days === null ? 'لم يُحدَّد الموعد' : passed ? 'انتهى' : days === 0 ? 'اليوم' : days === 1 ? 'غدًا' : 'بعد ' + days + ' يوم';
+        const mine = lessons.filter((l) => l.subjectId === s.id);
+        const done = mine.filter((l) => l.done).length;
+        const pct = mine.length ? Math.round(done / mine.length * 100) : 0;
+        box.append(h('div', { class: 'item ' + cls },
+          h('div', { class: 'item-main' },
+            h('h3', { text: s.subject + ' (' + s.year + ')' }),
+            h('span', { class: 'item-meta', text: (s.date ? Z.fmtDate(Z.parseDay(s.date)) + ' · ' : '') + label }),
+            h('div', { class: 'item-meta', text: mine.length ? done + ' من ' + mine.length + ' دروس محفوظة' : 'لا توجد دروس بعد' }),
+            h('div', { class: 'bar' }, h('i', { style: 'width:' + pct + '%' }))),
+          h('div', { class: 'item-actions' },
+            h('a', { class: 'btn icon', href: 'review.html?subject=' + s.id, 'aria-label': 'مراجعة' }, i('book-open')),
+            h('button', { class: 'btn ghost icon', 'aria-label': 'تعديل التاريخ', onclick: () => {
+              $('examId').value = s.id; $('examName').value = s.subject + ' (' + s.year + ')'; $('examDate').value = s.date || ''; Z.open('examModal');
+            } }, i('calendar-day')),
+            h('button', { class: 'btn ghost icon', 'aria-label': 'حذف', onclick: async () => {
+              if (!(await Z.confirm('حذف مادة ' + s.subject + ' وكل دروسها؟'))) return;
+              for (const l of mine) await Z.db.delete('lessons', l.id);
+              await Z.db.delete('subjects', s.id); Z.toast('تم الحذف'); refresh();
+            } }, i('trash')))));
+      });
+    }
+    $('saveExam').onclick = async () => {
+      const s = await Z.db.get('subjects', Number($('examId').value));
+      s.date = $('examDate').value || null;
+      await Z.db.put('subjects', s); Z.close('examModal'); Z.toast('تم الحفظ', 'ok'); refresh();
+    };
+
+    Z.nav('lessons');
+    Z.db.init().then(refresh).catch(() => {
+      $('notes').innerHTML = ''; $('notes').append(h('div', { class: 'empty', text: 'تعذّر فتح قاعدة البيانات. حدّث الصفحة.' }));
+    });
+  </script>
+</body>
+</html>

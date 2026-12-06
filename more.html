@@ -13,13 +13,19 @@
   <header class="hero">
     <div class="hero-bar">
       <div class="brand"><span class="brand-logo" aria-hidden="true">⚙️</span><span>المزيد</span></div>
-      <button class="icon-btn" data-theme-toggle></button>
+      <div style="display:flex;gap:.5rem"><a class="icon-btn" href="index.html" aria-label="القائمة الرئيسية"><i class="fa-solid fa-grip"></i></a><button class="icon-btn" data-theme-toggle></button></div>
     </div>
     <h1>الإعدادات</h1>
     <p class="hero-sub">المظهر والنسخ الاحتياطي</p>
   </header>
 
   <main class="page">
+    <a class="card" href="private.html" style="display:flex;align-items:center;gap:1rem;text-decoration:none;color:inherit">
+      <span style="width:56px;height:56px;border-radius:18px;background:var(--soft);display:grid;place-items:center;font-size:1.8rem;flex-shrink:0" aria-hidden="true">🧾</span>
+      <span style="flex:1"><b style="font-size:1.15rem">الدروس الخصوصية</b><br><span class="muted">سجّل حصصك ودفعاتك واحتفظ بإثباتاتك</span></span>
+      <i class="fa-solid fa-chevron-left" style="color:var(--primary)" aria-hidden="true"></i>
+    </a>
+
     <section class="card">
       <h2 class="card-title"><i class="fa-solid fa-palette"></i> المظهر</h2>
       <label class="item" style="cursor:pointer;border-inline-start-color:var(--primary)">
@@ -63,6 +69,7 @@
   <script src="app.js"></script>
   <script>
     const { $ } = Z;
+    const STORES = ['subjects', 'lessons', 'notes', 'tutors', 'sessions', 'payments'];
     const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
 
     async function counts() {
@@ -77,6 +84,7 @@
       const data = {
         app: 'fakkirni', version: 2, exportedAt: new Date().toISOString(),
         subjects: await Z.db.getAll('subjects'), lessons: await Z.db.getAll('lessons'), notes: await Z.db.getAll('notes'),
+        tutors: await Z.db.getAll('tutors'), sessions: await Z.db.getAll('sessions'), payments: await Z.db.getAll('payments'),
         study: Z.study.all(),
         schedule: { data: lsGet('zakerni_custom_schedule_v2', {}), subjects: lsGet('zk_subjects', null), slots: lsGet('zk_slots', null) }
       };
@@ -96,9 +104,9 @@
       if (!['zakerni', 'tafakkarni', 'fakkirni'].includes(d.app) || !Array.isArray(d.subjects) || !Array.isArray(d.lessons) || !Array.isArray(d.notes)) return Z.toast('هذا ليس ملف نسخة من فكرني', 'err');
       if (!(await Z.confirm('سيتم استبدال بياناتك الحالية بالنسخة. متابعة؟', 'استبدال'))) return;
       try {
-        for (const st of ['subjects', 'lessons', 'notes']) {
+        for (const st of STORES) {
           await Z.db.clear(st);
-          for (const r of d[st]) await Z.db.put(st, r);
+          for (const r of (d[st] || [])) await Z.db.put(st, r);
         }
         if (d.study) localStorage.setItem('zk_study', JSON.stringify(d.study));
         if (d.schedule) {
@@ -112,7 +120,7 @@
 
     $('wipeBtn').onclick = async () => {
       if (!(await Z.confirm('سيتم حذف المواد والدروس والملاحظات نهائيًا. هل أنت متأكد؟', 'احذف الكل'))) return;
-      for (const st of ['subjects', 'lessons', 'notes']) await Z.db.clear(st);
+      for (const st of STORES) await Z.db.clear(st);
       try { ['zk_study', 'zakerni_custom_schedule_v2', 'zk_subjects', 'zk_slots'].forEach((k) => localStorage.removeItem(k)); } catch (e) {}
       Z.toast('تم حذف كل البيانات'); counts();
     };
