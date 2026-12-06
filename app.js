@@ -192,6 +192,7 @@
       let provider = d.PROVIDER || 'gemini';
       if (/^sk-or-/.test(k)) provider = 'openrouter';            // نتعرّف على المزوّد من شكل المفتاح
       else if (/^(AIza|AQ\.)/.test(k)) provider = 'gemini';
+      else if (/^gsk_/.test(k)) provider = 'groq';
       let cached = ''; try { cached = localStorage.getItem(MKEY(provider)) || ''; } catch (e) {}
       return { provider, key: d.API_KEY || '', base: (d.BASE_URL || '').replace(/\/$/, ''), model: d.MODEL || cached };
     }
@@ -218,7 +219,10 @@
         const m = data && (data.error ? (data.error.message || data.error) : data.message);
         const det = data && data.error && ((data.error.details && data.error.details[0] && data.error.details[0].reason) || data.error.status);
         const dbg = conf().DEBUG ? ' [HTTP ' + r.status + (det ? ' · ' + det : '') + (m ? ' · ' + String(m).slice(0, 140) : '') + ']' : '';
-        const err = new Error(explain(r.status, m) + dbg); err.status = r.status; throw err;
+        const base = det === 'ACCESS_TOKEN_TYPE_UNSUPPORTED'
+          ? 'مفتاح Google (AQ.) مرفوض من حسابك، وهذه مشكلة معروفة عند بعض الحسابات. (للمطوّر: استعمل مفتاح OpenRouter في config.js)'
+          : explain(r.status, m);
+        const err = new Error(base + dbg); err.status = r.status; throw err;
       }
       return data;
     }
@@ -250,13 +254,20 @@
         list.sort((a, b) => (/preview/.test(a) - /preview/.test(b)) || (/lite/.test(b) - /lite/.test(a)) || (ver(b) - ver(a)));
         return list;
       }
+      if (c.provider === 'groq') {
+        const d = await call((c.base || 'https://api.groq.com/openai') + '/v1/models', { headers: { Authorization: 'Bearer ' + c.key } });
+        const pref = [/llama-3\.3-70b/, /gpt-oss/, /llama/, /qwen/, /kimi/];
+        const rank = (id) => { const k = pref.findIndex((re) => re.test(id)); return k < 0 ? 99 : k; };
+        return (d.data || []).filter((m) => m.active !== false && !/whisper|guard|tts|playai|orpheus|embed|compound|safeguard/.test(m.id))
+          .map((m) => m.id).sort((x, y) => rank(x) - rank(y));
+      }
       const d = await call((c.base || 'https://openrouter.ai/api') + '/v1/models', {});
       const pref = [/gemini/, /llama/, /qwen/, /gpt-oss/, /deepseek/, /mistral/];
       const rank = (id) => { const k = pref.findIndex((re) => re.test(id)); return k < 0 ? 99 : k; };
       return (d.data || [])
         .filter((m) => (String(m.pricing && m.pricing.prompt) === '0' && String(m.pricing && m.pricing.completion) === '0') || /:free$/.test(m.id))
         .filter((m) => !/vision|image|audio|embed|guard|safety/.test(m.id))
-        .sort((a, b) => rank(a.id) - rank(b.id) || (b.context_length || 0) - (a.context_length || 0)).map((m) => m.id);
+        .sort((x, y) => rank(x.id) - rank(y.id) || (y.context_length || 0) - (x.context_length || 0)).map((m) => m.id);
     }
 
     async function send(c, model, messages, opt) {
@@ -276,7 +287,8 @@
         return text;
       }
       const msgs = (opt.system ? [{ role: 'system', content: opt.system }] : []).concat(messages);
-      const d = await call((c.base || 'https://openrouter.ai/api') + '/v1/chat/completions', {
+      const root = c.base || (c.provider === 'groq' ? 'https://api.groq.com/openai' : 'https://openrouter.ai/api');
+      const d = await call(root + '/v1/chat/completions', {
         method: 'POST', headers: { ...(c.key ? { Authorization: 'Bearer ' + c.key } : {}), 'Content-Type': 'application/json' },
         body: JSON.stringify({ model, messages: msgs, max_tokens: max })
       });
