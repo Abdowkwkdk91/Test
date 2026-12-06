@@ -3,233 +3,177 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>فكرني - الرئيسية</title>
+  <title>فكرني</title>
   <script>(function(){var t=null;try{t=localStorage.getItem('zk_theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css">
+  <style>
+    body{display:flex;flex-direction:column;min-height:100vh}
+    .page{flex:1;width:100%;padding-bottom:1.5rem}
+    .entry{
+      display:flex;align-items:center;gap:1rem;min-height:96px;padding:1rem;margin-bottom:1rem;width:100%;
+      background:var(--card);color:var(--text);text-decoration:none;border:1px solid var(--line);text-align:start;
+      border-radius:22px;box-shadow:var(--shadow);transition:transform .12s;cursor:pointer;font:inherit;
+    }
+    .entry:active{transform:scale(.98)}
+    .entry.ai{background:var(--btn);color:#fff;border-color:transparent}
+    .entry.ai .entry-desc{color:rgba(255,255,255,.85)}
+    .entry.ai .entry-ico{background:rgba(255,255,255,.2)}
+    .entry.ai .chev{border-color:#fff}
+    .entry-ico{width:60px;height:60px;border-radius:18px;background:var(--soft);display:grid;place-items:center;font-size:1.9rem;flex-shrink:0}
+    .entry-text{flex:1}
+    .entry-title{font-size:1.25rem;font-weight:800}
+    .entry-desc{font-size:.93rem;color:var(--muted);line-height:1.5}
+    .chev{width:10px;height:10px;border:solid var(--primary);border-width:0 3px 3px 0;transform:rotate(135deg);flex-shrink:0}
+    .foot{text-align:center;color:var(--muted);font-size:.9rem;padding:1rem 1rem calc(1.2rem + env(safe-area-inset-bottom,0px))}
+
+    /* المحادثة */
+    .chat{height:min(88vh,720px);display:flex;flex-direction:column;padding-bottom:.8rem}
+    .chat-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.6rem}
+    .chat-head h2{margin:0}
+    .chat-head .row-btns{flex:0;flex-wrap:nowrap}
+    .msgs{flex:1;overflow-y:auto;padding:.3rem .1rem;display:flex;flex-direction:column;gap:.6rem}
+    .b{max-width:88%;padding:.65rem .9rem;border-radius:16px;white-space:pre-wrap;word-break:break-word;line-height:1.8}
+    .b.user{align-self:flex-start;background:var(--btn);color:#fff;border-end-start-radius:4px}
+    .b.bot{align-self:flex-end;background:var(--bg);border-end-end-radius:4px}
+    .b.err{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)}
+    .sugg{display:flex;gap:.5rem;overflow-x:auto;padding:.5rem 0;scrollbar-width:none}
+    .sugg::-webkit-scrollbar{display:none}
+    .composer{display:flex;gap:.5rem;align-items:flex-end}
+    .composer textarea{flex:1;min-height:46px;max-height:120px}
+    .key-status{font-size:.9rem;margin:.4rem 0 .8rem;min-height:1.4rem}
+    .key-status.ok{color:var(--ok)} .key-status.err{color:var(--danger)}
+    .help{font-size:.88rem;color:var(--muted);margin-top:.3rem}
+    .help a{color:var(--primary);font-weight:700}
+  </style>
 </head>
 <body>
-  <header class="hero">
+  <header class="hero" style="width:100%">
     <div class="hero-bar">
       <div class="brand"><span class="brand-logo" aria-hidden="true">📚</span><span>فكرني</span></div>
       <button class="icon-btn" data-theme-toggle></button>
     </div>
     <h1 id="greet">أهلًا بك 👋</h1>
-    <p class="hero-sub">ماذا ستراجع اليوم؟</p>
+    <p class="hero-sub">مساعدك لتنظيم الدروس والمراجعة، واستعد لامتحاناتك بفعالية أكبر</p>
   </header>
 
   <main class="page">
-    <section class="card next" aria-live="polite">
-      <small>الامتحان القادم</small>
-      <p class="name" id="nextName">--</p>
-      <div class="cd" id="cd">
-        <div><b id="d">00</b><span>يوم</span></div>
-        <div><b id="h">00</b><span>ساعة</span></div>
-        <div><b id="m">00</b><span>دقيقة</span></div>
-        <div><b id="s">00</b><span>ثانية</span></div>
-      </div>
-      <p id="nextHint" hidden></p>
-    </section>
-
-    <div class="stats">
-      <div class="stat"><b id="stSub">0</b><span>مواد</span></div>
-      <div class="stat"><b id="stLes">0</b><span>دروس</span></div>
-      <div class="stat"><b id="stDone">0</b><span>محفوظة</span></div>
-    </div>
-
-    <section class="card">
-      <h2 class="card-title"><i class="fa-solid fa-fire"></i> مذاكرتك اليوم</h2>
-      <div class="two" style="align-items:center">
-        <div><b id="stMin" style="font-size:1.6rem">0</b> <span class="muted">دقيقة</span><br>
-          <span class="muted">سلسلة: <b id="stStreak">0</b> يوم</span></div>
-        <a class="btn" href="timer.html"><i class="fa-solid fa-play"></i> ابدأ المؤقت</a>
-      </div>
-    </section>
-
-    <section class="card">
-      <h2 class="card-title"><i class="fa-solid fa-note-sticky"></i> ملاحظات سريعة</h2>
-      <div id="notes"><div class="empty"><span class="spin"></span></div></div>
-    </section>
-
-    <section class="card">
-      <h2 class="card-title"><i class="fa-solid fa-calendar-days"></i> المواد والامتحانات</h2>
-      <div id="exams"><div class="empty"><span class="spin"></span></div></div>
-    </section>
+    <button class="entry ai" id="openChat">
+      <span class="entry-ico" aria-hidden="true">🤖</span>
+      <span class="entry-text">
+        <span class="entry-title">المساعد الذكي</span><br>
+        <span class="entry-desc">اسأله عن أي درس، أو اطلب خطة مراجعة واختبارًا</span>
+      </span>
+      <span class="chev" aria-hidden="true"></span>
+    </button>
+    <a class="entry" href="lessons.html">
+      <span class="entry-ico" aria-hidden="true">📚</span>
+      <span class="entry-text">
+        <span class="entry-title">حفظ الدروس</span><br>
+        <span class="entry-desc">موادك ودروسك وملاحظاتك والمراجعة والمؤقت</span>
+      </span>
+      <span class="chev" aria-hidden="true"></span>
+    </a>
+    <a class="entry" href="schedule.html">
+      <span class="entry-ico" aria-hidden="true">📅</span>
+      <span class="entry-text">
+        <span class="entry-title">جدول استعمال الزمن</span><br>
+        <span class="entry-desc">رتّب حصصك واحفظ الجدول كصورة</span>
+      </span>
+      <span class="chev" aria-hidden="true"></span>
+    </a>
+    <a class="entry" href="private.html">
+      <span class="entry-ico" aria-hidden="true">🧾</span>
+      <span class="entry-text">
+        <span class="entry-title">الدروس الخصوصية</span><br>
+        <span class="entry-desc">سجّل حصصك ودفعاتك واحتفظ بإثباتاتك</span>
+      </span>
+      <span class="chev" aria-hidden="true"></span>
+    </a>
   </main>
 
-  <div class="sheet-wrap" id="examModal">
-    <div class="sheet">
-      <h2>تعديل تاريخ الامتحان</h2>
-      <input type="hidden" id="examId">
-      <div class="field"><label>المادة</label><input type="text" id="examName" disabled></div>
-      <div class="field"><label for="examDate">تاريخ الامتحان</label><input type="date" id="examDate"></div>
-      <div class="row-btns">
-        <button class="btn ok" id="saveExam"><i class="fa-solid fa-floppy-disk"></i> حفظ</button>
-        <button class="btn ghost" data-close>إلغاء</button>
+  <footer class="foot">© 2025 فكرني</footer>
+
+  <!-- المحادثة -->
+  <div class="sheet-wrap" id="chatModal">
+    <div class="sheet chat">
+      <div class="chat-head">
+        <h2>🤖 المساعد الذكي</h2>
+        <div class="row-btns">
+          <button class="btn ghost icon" id="newChat" aria-label="محادثة جديدة"><i class="fa-solid fa-rotate-right"></i></button>
+          <button class="btn ghost icon" data-close aria-label="إغلاق">×</button>
+        </div>
+      </div>
+      <div class="msgs" id="msgs" aria-live="polite"></div>
+      <div class="sugg" id="sugg"></div>
+      <div class="composer">
+        <textarea id="chatInput" rows="1" placeholder="اكتب سؤالك..." aria-label="سؤالك"></textarea>
+        <button class="btn" id="chatSend" aria-label="إرسال"><i class="fa-solid fa-paper-plane"></i></button>
       </div>
     </div>
   </div>
 
-  <div class="sheet-wrap" id="noteModal">
-    <div class="sheet">
-      <h2>تعديل الملاحظة</h2>
-      <input type="hidden" id="noteId">
-      <div class="field"><label for="noteText">نص الملاحظة</label><textarea id="noteText" rows="4"></textarea></div>
-      <div class="two">
-        <div class="field"><label for="noteDate">تاريخ التذكير</label><input type="date" id="noteDate"></div>
-        <div class="field"><label for="noteTime">وقت التذكير</label><input type="time" id="noteTime"></div>
-      </div>
-      <div class="row-btns">
-        <button class="btn ok" id="saveNote"><i class="fa-solid fa-floppy-disk"></i> حفظ</button>
-        <button class="btn ghost" data-close>إلغاء</button>
-      </div>
-    </div>
-  </div>
-
+  <script src="config.js"></script>
   <script src="app.js"></script>
   <script>
-    const { $, h, i } = Z;
-    let cdTimer = null;
+    const { $, h } = Z;
+    const hr = new Date().getHours();
+    $('greet').textContent = (hr < 12 ? 'صباح الخير' : hr < 18 ? 'مساء الخير' : 'مساء النور') + ' 👋';
 
-    (function greet() {
-      const hr = new Date().getHours();
-      $('greet').textContent = (hr < 12 ? 'صباح الخير' : hr < 18 ? 'مساء الخير' : 'مساء النور') + ' 👋';
-    })();
+    const SYSTEM = 'أنت "فكرني"، مساعد دراسي ودود للتلاميذ الجزائريين. أجب بالعربية الواضحة وباختصار، اشرح بخطوات بسيطة مع مثال، وراعِ المنهاج الجزائري عند الحاجة. لا تستعمل جداول، وتجنّب رموز التنسيق المعقدة.';
+    let history = [], busy = false;
 
-    async function refresh() {
-      const [subjects, lessons, notes] = await Promise.all([
-        Z.db.getAll('subjects'), Z.db.getAll('lessons'), Z.db.getAll('notes')
-      ]);
-      $('stSub').textContent = subjects.length;
-      $('stLes').textContent = lessons.length;
-      $('stDone').textContent = lessons.filter((l) => l.done).length;
-      $('stMin').textContent = Z.study.today();
-      $('stStreak').textContent = Z.study.streak();
-      renderNext(subjects);
-      renderNotes(notes);
-      renderExams(subjects, lessons);
+    const clean = (t) => t.replace(/\*\*/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[*-]\s+/gm, '• ');
+    function bubble(role, text) {
+      const b = h('div', { class: 'b ' + role, text }); $('msgs').append(b); $('msgs').scrollTop = $('msgs').scrollHeight; return b;
+    }
+    function welcome() {
+      $('msgs').innerHTML = ''; history = [];
+      bubble('bot', 'مرحبًا! أنا مساعدك الدراسي. اسألني عن أي درس، أو اطلب مني شرحًا أو اختبارًا أو خطة مراجعة.');
     }
 
-    /* ---- العد التنازلي ---- */
-    function renderNext(subjects) {
-      clearInterval(cdTimer);
-      const t0 = Z.startOfToday();
-      const up = subjects.filter((s) => s.date && Z.parseDay(s.date) >= t0)
-        .sort((a, b) => Z.parseDay(a.date) - Z.parseDay(b.date));
-      const set = (d, hh, m, s) => { $('d').textContent = d; $('h').textContent = hh; $('m').textContent = m; $('s').textContent = s; };
-      const hint = $('nextHint');
-      if (!up.length) {
-        $('nextName').textContent = 'لا توجد امتحانات قادمة';
-        set('00', '00', '00', '00');
-        hint.hidden = false; hint.textContent = 'أضف تاريخ الامتحان عند إضافة المادة.';
-        return;
+    async function send(text) {
+      text = (text || '').trim();
+      if (!text || busy) return;
+      busy = true; $('chatSend').disabled = true; $('chatInput').value = ''; $('sugg').hidden = true;
+      history.push({ role: 'user', content: text });
+      bubble('user', text);
+      const wait = bubble('bot', '... جاري التفكير');
+      try {
+        let ctx = history.slice(-12); while (ctx.length && ctx[0].role !== 'user') ctx.shift();
+        const reply = await Z.ai.ask(ctx, { system: SYSTEM, maxTokens: 1500 });
+        history.push({ role: 'assistant', content: reply });
+        wait.textContent = clean(reply);
+      } catch (e) {
+        history.pop();
+        wait.className = 'b bot err'; wait.textContent = e.message;
+      } finally {
+        busy = false; $('chatSend').disabled = false; $('msgs').scrollTop = $('msgs').scrollHeight;
       }
-      const ex = up[0], target = Z.parseDay(ex.date);
-      $('nextName').textContent = ex.subject + ' (' + ex.year + ')';
-      const tick = () => {
-        const dist = target - new Date();
-        if (dist <= 0) {
-          set('00', '00', '00', '00');
-          hint.hidden = false; hint.textContent = 'الامتحان اليوم، بالتوفيق 🍀';
-          clearInterval(cdTimer); return;
-        }
-        hint.hidden = true;
-        const p = (n) => String(n).padStart(2, '0');
-        set(p(Math.floor(dist / 864e5)), p(Math.floor(dist % 864e5 / 36e5)), p(Math.floor(dist % 36e5 / 6e4)), p(Math.floor(dist % 6e4 / 1e3)));
-      };
-      tick(); cdTimer = setInterval(tick, 1000);
     }
 
-    /* ---- الملاحظات ---- */
-    function renderNotes(notes) {
-      const box = $('notes'); box.innerHTML = '';
-      if (!notes.length) {
-        box.append(h('div', { class: 'empty' }, i('lightbulb'), 'لا توجد ملاحظات. أضف واحدة من صفحة "إضافة".'));
-        return;
-      }
-      const today = Z.dayKey();
-      const due = (n) => n.reminderDate ? new Date(n.reminderDate + 'T' + (n.reminderTime || '23:59')) : null;
-      notes.sort((a, b) => (!!a.done - !!b.done) || ((due(a) || Infinity) - (due(b) || Infinity)) || (new Date(b.createdAt) - new Date(a.createdAt)));
-      notes.forEach((n) => {
-        const d = due(n);
-        const late = d && !n.done && d < new Date();
-        const isToday = n.reminderDate === today && !n.done && !late;
-        let meta = '';
-        if (n.reminderDate) meta = Z.fmtDate(Z.parseDay(n.reminderDate)) + (n.reminderTime ? ' · ' + n.reminderTime : '');
-        box.append(h('div', { class: 'item ' + (n.done ? 'done ' : '') + (late ? 'late' : isToday ? 'warn' : '') },
-          h('input', {
-            type: 'checkbox', class: 'check', 'aria-label': 'تمّت', checked: n.done ? true : null,
-            onchange: async (e) => { n.done = e.target.checked; await Z.db.put('notes', n); renderNotes(notes); }
-          }),
-          h('div', { class: 'item-main' },
-            h('p', { text: n.content }),
-            meta && h('span', { class: 'item-meta' }, i('bell'), ' ' + meta + (late ? ' · متأخرة' : isToday ? ' · اليوم' : ''))),
-          h('div', { class: 'item-actions' },
-            h('button', { class: 'btn ghost icon', 'aria-label': 'تعديل', onclick: () => openNote(n) }, i('pen')),
-            h('button', { class: 'btn ghost icon', 'aria-label': 'حذف', onclick: async () => {
-              if (await Z.confirm('حذف هذه الملاحظة؟')) { await Z.db.delete('notes', n.id); Z.toast('تم الحذف'); refresh(); }
-            } }, i('trash')))));
-      });
+    async function examPlanPrompt() {
+      await Z.db.init();
+      const subs = (await Z.db.getAll('subjects')).filter((s) => s.date && Z.parseDay(s.date) >= Z.startOfToday());
+      if (!subs.length) return 'ضع لي خطة مراجعة عامة لمدة أسبوع مع فترات راحة، لتلميذ في المنهاج الجزائري.';
+      subs.sort((a, b) => Z.parseDay(a.date) - Z.parseDay(b.date));
+      return 'اليوم ' + Z.dayKey() + '. امتحاناتي: ' + subs.map((s) => s.subject + ' يوم ' + s.date).join('، ') + '. ضع لي خطة مراجعة يومية مختصرة تناسب هذه المواعيد.';
     }
-    function openNote(n) {
-      $('noteId').value = n.id; $('noteText').value = n.content;
-      $('noteDate').value = n.reminderDate || ''; $('noteTime').value = n.reminderTime || '';
-      Z.open('noteModal');
-    }
-    $('saveNote').onclick = async () => {
-      const content = $('noteText').value.trim();
-      if (!content) return Z.toast('لا يمكن حفظ ملاحظة فارغة', 'err');
-      const n = await Z.db.get('notes', Number($('noteId').value));
-      n.content = content; n.reminderDate = $('noteDate').value || null; n.reminderTime = $('noteTime').value || null;
-      await Z.db.put('notes', n); Z.close('noteModal'); Z.toast('تم الحفظ', 'ok'); refresh();
-    };
 
-    /* ---- المواد والامتحانات ---- */
-    function renderExams(subjects, lessons) {
-      const box = $('exams'); box.innerHTML = '';
-      if (!subjects.length) {
-        box.append(h('div', { class: 'empty' }, i('book'), 'لا توجد مواد بعد. ابدأ بإضافة مادة.'));
-        return;
-      }
-      const t0 = Z.startOfToday();
-      subjects.sort((a, b) => (a.date ? Z.parseDay(a.date) : Infinity) - (b.date ? Z.parseDay(b.date) : Infinity));
-      subjects.forEach((s) => {
-        const days = s.date ? Math.round((Z.parseDay(s.date) - t0) / 864e5) : null;
-        const passed = days !== null && days < 0;
-        const cls = days === null ? 'tbd' : passed ? 'passed' : days <= 7 ? 'urgent' : '';
-        const label = days === null ? 'لم يُحدَّد الموعد' : passed ? 'انتهى' : days === 0 ? 'اليوم' : days === 1 ? 'غدًا' : 'بعد ' + days + ' يوم';
-        const mine = lessons.filter((l) => l.subjectId === s.id);
-        const done = mine.filter((l) => l.done).length;
-        const pct = mine.length ? Math.round(done / mine.length * 100) : 0;
-        box.append(h('div', { class: 'item ' + cls },
-          h('div', { class: 'item-main' },
-            h('h3', { text: s.subject + ' (' + s.year + ')' }),
-            h('span', { class: 'item-meta', text: (s.date ? Z.fmtDate(Z.parseDay(s.date)) + ' · ' : '') + label }),
-            h('div', { class: 'item-meta', text: mine.length ? done + ' من ' + mine.length + ' دروس محفوظة' : 'لا توجد دروس بعد' }),
-            h('div', { class: 'bar' }, h('i', { style: 'width:' + pct + '%' }))),
-          h('div', { class: 'item-actions' },
-            h('a', { class: 'btn icon', href: 'review.html?subject=' + s.id, 'aria-label': 'مراجعة' }, i('book-open')),
-            h('button', { class: 'btn ghost icon', 'aria-label': 'تعديل التاريخ', onclick: () => {
-              $('examId').value = s.id; $('examName').value = s.subject + ' (' + s.year + ')'; $('examDate').value = s.date || ''; Z.open('examModal');
-            } }, i('calendar-day')),
-            h('button', { class: 'btn ghost icon', 'aria-label': 'حذف', onclick: async () => {
-              if (!(await Z.confirm('حذف مادة ' + s.subject + ' وكل دروسها؟'))) return;
-              for (const l of mine) await Z.db.delete('lessons', l.id);
-              await Z.db.delete('subjects', s.id); Z.toast('تم الحذف'); refresh();
-            } }, i('trash')))));
-      });
-    }
-    $('saveExam').onclick = async () => {
-      const s = await Z.db.get('subjects', Number($('examId').value));
-      s.date = $('examDate').value || null;
-      await Z.db.put('subjects', s); Z.close('examModal'); Z.toast('تم الحفظ', 'ok'); refresh();
-    };
+    const SUGG = [
+      ['اشرح لي درسًا', () => { $('chatInput').value = 'اشرح لي درس '; $('chatInput').focus(); }],
+      ['اختبرني', () => { $('chatInput').value = 'اختبرني بثلاثة أسئلة في مادة '; $('chatInput').focus(); }],
+      ['خطة مراجعة لامتحاناتي', async () => send(await examPlanPrompt())],
+      ['نصائح للحفظ', () => send('أعطني 5 نصائح عملية لحفظ الدروس بسرعة وعدم نسيانها.')]
+    ];
+    $('sugg').append(...SUGG.map(([l, f]) => h('button', { class: 'chip', text: l, onclick: f })));
 
-    Z.nav('index');
-    Z.db.init().then(refresh).catch(() => {
-      $('notes').innerHTML = ''; $('notes').append(h('div', { class: 'empty', text: 'تعذّر فتح قاعدة البيانات. حدّث الصفحة.' }));
-    });
+    if (!Z.ai.enabled()) $('openChat').hidden = true;
+    $('openChat').onclick = () => { if (!$('msgs').children.length) welcome(); Z.open('chatModal'); };
+    $('newChat').onclick = () => { welcome(); $('sugg').hidden = false; };
+    $('chatSend').onclick = () => send($('chatInput').value);
+    $('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send($('chatInput').value); } });
   </script>
 </body>
 </html>

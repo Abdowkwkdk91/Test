@@ -3,7 +3,7 @@
   const Z = (window.Z = {});
   const root = document.documentElement;
   const NAME = 'ZakerniAppDB_v9';
-  Z.stores = { subjects: 'subjects', lessons: 'lessons', notes: 'notes' };
+  Z.stores = { subjects: 'subjects', lessons: 'lessons', notes: 'notes', tutors: 'tutors', sessions: 'sessions', payments: 'payments' };
 
   /* ---------- أدوات صغيرة ---------- */
   Z.$ = (id) => document.getElementById(id);
@@ -39,6 +39,7 @@
       if (!d.objectStoreNames.contains(n)) {
         const s = d.createObjectStore(n, { keyPath: 'id', autoIncrement: true });
         if (n === 'lessons') s.createIndex('subjectId', 'subjectId', { unique: false });
+        if (n === 'sessions' || n === 'payments') s.createIndex('tutorId', 'tutorId', { unique: false });
       }
     });
   }
@@ -160,8 +161,8 @@
   /* ---------- شريط التنقل ---------- */
   Z.nav = (active) => {
     const items = [
-      ['index', 'house', 'الرئيسية'], ['add', 'circle-plus', 'إضافة'], ['review', 'book-open', 'مراجعة'],
-      ['schedule', 'table-cells', 'الجدول'], ['timer', 'stopwatch', 'المؤقت'], ['more', 'ellipsis', 'المزيد']
+      ['lessons', 'house', 'الرئيسية'], ['add', 'circle-plus', 'إضافة'], ['review', 'book-open', 'مراجعة'],
+      ['timer', 'stopwatch', 'المؤقت'], ['more', 'ellipsis', 'المزيد']
     ];
     const nav = Z.h('nav', { class: 'bottom-nav', 'aria-label': 'التنقل' },
       Z.h('div', { class: 'in' }, items.map(([p, ic, label]) =>
@@ -180,4 +181,123 @@
     if (e.key === 'Escape') document.querySelectorAll('.sheet-wrap.show[id]').forEach((w) => w.classList.remove('show'));
   });
   document.addEventListener('DOMContentLoaded', () => Z.theme.set(Z.theme.get()));
+
+  /* ---------- الذكاء الاصطناعي: المفتاح يضعه المطوّر في config.js والتلميذ لا يرى شيئًا ---------- */
+  Z.ai = (function () {
+    const NO_KEY = 'خدمة الذكاء الاصطناعي غير مفعّلة بعد. (للمطوّر: ضع المفتاح في ملف config.js)';
+    const conf = () => window.ZK_CONFIG || {};
+    const MKEY = (p) => 'zk_ai_model_' + p;
+    function cfg() {
+      const d = conf(), k = d.API_KEY || '';
+      let provider = d.PROVIDER || 'gemini';
+      if (/^sk-or-/.test(k)) provider = 'openrouter';            // نتعرّف على المزوّد من شكل المفتاح
+      else if (/^(AIza|AQ\.)/.test(k)) provider = 'gemini';
+      let cached = ''; try { cached = localStorage.getItem(MKEY(provider)) || ''; } catch (e) {}
+      return { provider, key: d.API_KEY || '', base: (d.BASE_URL || '').replace(/\/$/, ''), model: d.MODEL || cached };
+    }
+    const remember = (p, m) => { try { localStorage.setItem(MKEY(p), m); } catch (e) {} };
+    const ready = (c) => !!(c.key || c.base);
+
+    function explain(status, msg) {
+      if (console && console.warn) console.warn('AI error', status, msg);
+      if (status === 401 || status === 403) return 'تعذّر تشغيل الخدمة حاليًا. (للمطوّر: مفتاح API غير صالح أو غير مفعّل)';
+      if (status === 402) return 'تعذّر تشغيل الخدمة حاليًا. (للمطوّر: لا يوجد رصيد في المفتاح)';
+      if (status === 404) return 'تعذّر العثور على النموذج، أعد المحاولة.';
+      if (status === 429) return 'الخدمة مزدحمة الآن. انتظر دقيقة ثم أعد المحاولة.';
+      if (status >= 500) return 'الخدمة مشغولة حاليًا، أعد المحاولة بعد قليل.';
+      return 'تعذّر تنفيذ الطلب. أعد المحاولة.';
+    }
+    async function call(url, init) {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
+      let r;
+      try { r = await fetch(url, { ...init, signal: ctl.signal }); }
+      catch (e) { throw new Error(e.name === 'AbortError' ? 'انتهت مهلة الاتصال، حاول مرة أخرى.' : 'تعذّر الاتصال بالإنترنت.'); }
+      finally { clearTimeout(t); }
+      let data = null; try { data = await r.json(); } catch (e) {}
+      if (!r.ok) {
+        const m = data && (data.error ? (data.error.message || data.error) : data.message);
+        const err = new Error(explain(r.status, m)); err.status = r.status; throw err;
+      }
+      return data;
+    }
+    const gBase = (c) => c.base || 'https://generativelanguage.googleapis.com';
+    const gHead = (c, extra) => ({ ...(c.key ? { 'x-goog-api-key': c.key } : {}), ...(extra || {}) });
+
+    /* نجلب أسماء النماذج المتاحة بدل تثبيتها، لأنها تتغير كثيرًا */
+    async function models() {
+      const c = cfg();
+      if (!ready(c)) throw new Error(NO_KEY);
+      if (c.provider === 'gemini') {
+        const d = await call(gBase(c) + '/v1beta/models?pageSize=200', { headers: gHead(c) });
+        const list = (d.models || [])
+          .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+          .map((m) => m.name.replace('models/', ''))
+          .filter((n) => /^gemini-/.test(n) && /flash/.test(n) && !/image|tts|live|audio|embed|vision|robot|computer|native|thinking|exp/.test(n));
+        const ver = (n) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]);
+        list.sort((a, b) => (/preview/.test(a) - /preview/.test(b)) || (/lite/.test(b) - /lite/.test(a)) || (ver(b) - ver(a)));
+        return list;
+      }
+      const d = await call((c.base || 'https://openrouter.ai/api') + '/v1/models', {});
+      const pref = [/gemini/, /llama/, /qwen/, /gpt-oss/, /deepseek/, /mistral/];
+      const rank = (id) => { const k = pref.findIndex((re) => re.test(id)); return k < 0 ? 99 : k; };
+      return (d.data || [])
+        .filter((m) => (String(m.pricing && m.pricing.prompt) === '0' && String(m.pricing && m.pricing.completion) === '0') || /:free$/.test(m.id))
+        .filter((m) => !/vision|image|audio|embed|guard|safety/.test(m.id))
+        .sort((a, b) => rank(a.id) - rank(b.id) || (b.context_length || 0) - (a.context_length || 0)).map((m) => m.id);
+    }
+
+    async function send(c, model, messages, opt) {
+      const max = opt.maxTokens || 2048;
+      if (c.provider === 'gemini') {
+        const body = {
+          contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+          generationConfig: { maxOutputTokens: max, ...(opt.json && { responseMimeType: 'application/json' }) }
+        };
+        if (opt.system) body.systemInstruction = { parts: [{ text: opt.system }] };
+        const d = await call(gBase(c) + '/v1beta/models/' + model + ':generateContent', {
+          method: 'POST', headers: gHead(c, { 'Content-Type': 'application/json' }), body: JSON.stringify(body)
+        });
+        const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
+        const text = parts.map((p) => p.text || '').join('').trim();
+        if (!text) throw new Error(d.promptFeedback && d.promptFeedback.blockReason ? 'حُجب الرد لأسباب أمان. أعد صياغة سؤالك.' : 'لم يصل رد. حاول مرة أخرى.');
+        return text;
+      }
+      const msgs = (opt.system ? [{ role: 'system', content: opt.system }] : []).concat(messages);
+      const d = await call((c.base || 'https://openrouter.ai/api') + '/v1/chat/completions', {
+        method: 'POST', headers: { ...(c.key ? { Authorization: 'Bearer ' + c.key } : {}), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, messages: msgs, max_tokens: max })
+      });
+      const text = d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
+      if (!text || !String(text).trim()) throw new Error('لم يصل رد. حاول مرة أخرى.');
+      return String(text).trim();
+    }
+
+    async function ask(messages, opt = {}) {
+      const c = cfg();
+      if (!ready(c)) throw new Error(NO_KEY);
+      let model = c.model;
+      if (!model) {
+        model = (await models())[0];
+        if (!model) throw new Error('لا توجد نماذج متاحة لهذا المفتاح.');
+        remember(c.provider, model);
+      }
+      try { return await send(c, model, messages, opt); }
+      catch (e) {
+        if (e.status === 404 && !opt._retry) {   // اسم نموذج قديم: نختار نموذجًا حاليًا ونعيد مرة واحدة
+          const fresh = (await models())[0];
+          if (fresh && fresh !== model) { remember(c.provider, fresh); return ask(messages, { ...opt, _retry: true }); }
+        }
+        throw e;
+      }
+    }
+
+    function parseJSON(text) {
+      try { return JSON.parse(text); } catch (e) {}
+      const a = text.indexOf('{'), b = text.lastIndexOf('}');
+      if (a >= 0 && b > a) { try { return JSON.parse(text.slice(a, b + 1)); } catch (e) {} }
+      throw new Error('وصل الرد بصيغة غير مفهومة. أعد المحاولة.');
+    }
+
+    return { cfg, models, ask, parseJSON, NO_KEY, enabled: () => conf().ENABLE_AI !== false };
+  })();
 })();

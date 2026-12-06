@@ -13,7 +13,7 @@
   <header class="hero">
     <div class="hero-bar">
       <div class="brand"><span class="brand-logo" aria-hidden="true">📖</span><span>مراجعة</span></div>
-      <button class="icon-btn" data-theme-toggle></button>
+      <div style="display:flex;gap:.5rem"><a class="icon-btn" href="index.html" aria-label="القائمة الرئيسية"><i class="fa-solid fa-grip"></i></a><button class="icon-btn" data-theme-toggle></button></div>
     </div>
     <h1>دروسك في مكان واحد</h1>
     <p class="hero-sub" id="summary">...</p>
@@ -23,6 +23,7 @@
     <section class="card">
       <div class="field" style="margin-bottom:.8rem"><input type="search" id="q" placeholder="ابحث في الدروس..." aria-label="بحث"></div>
       <div class="chips" id="chips"></div>
+      <button class="btn block" id="examBtn" style="margin-bottom:.8rem" hidden><i class="fa-solid fa-wand-magic-sparkles"></i> إنشاء امتحان بالذكاء الاصطناعي</button>
       <div class="two">
         <button class="chip" id="onlyTodo">غير المحفوظة فقط</button>
         <select id="sort" aria-label="الترتيب">
@@ -71,7 +72,7 @@
   <script>
     const { $, h, i } = Z;
     const CFG = window.ZK_CONFIG || {};
-    const AI_ON = !!(CFG.ENABLE_AI && CFG.OPENROUTER_API_KEY);
+    const AI_ON = CFG.ENABLE_AI !== false;
     const params = new URLSearchParams(location.search);
     const state = { q: '', subject: params.get('subject') ? Number(params.get('subject')) : 'all', todo: false, sort: 'new' };
     let subjects = [], lessons = [];
@@ -160,19 +161,27 @@
     $('sort').onchange = (e) => { state.sort = e.target.value; renderList(); };
 
     /* ---- أدوات الذكاء الاصطناعي (اختيارية، تُعطَّل من config.js) ---- */
+    /* ---- إنشاء امتحان من دروس مادة ---- */
+    function examSetup() {
+      $('aiTitle').textContent = 'إنشاء امتحان 📝';
+      const body = $('aiBody'); body.innerHTML = '';
+      const sel = h('select', { id: 'exSub' }, subjects.map((s) => h('option', { value: s.id, text: s.subject + ' (' + s.year + ')' })));
+      if (state.subject !== 'all') sel.value = state.subject;
+      const cnt = h('select', { id: 'exCnt' }, [5, 10].map((n) => h('option', { value: n, text: n + ' أسئلة' })));
+      body.append(
+        h('div', { class: 'field' }, h('label', { text: 'المادة' }), sel),
+        h('div', { class: 'field' }, h('label', { text: 'عدد الأسئلة' }), cnt),
+        h('p', { class: 'muted', style: 'margin-bottom:.8rem', text: 'تُبنى الأسئلة من وصف دروس المادة المسجّلة في التطبيق.' }),
+        h('button', { class: 'btn block', text: 'ابدأ الامتحان', onclick: () => AI.exam(Number(sel.value), Number(cnt.value)) }));
+      Z.open('aiModal');
+    }
+    $('examBtn').onclick = () => { if (!subjects.length) return Z.toast('أضف مادة ودروسًا أولًا', 'err'); examSetup(); };
+    if (AI_ON) $('examBtn').hidden = false;
+
     const AI = {
       async ask(prompt, json) {
-        const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + CFG.OPENROUTER_API_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: CFG.MODEL, max_tokens: CFG.MAX_TOKENS, messages: [{ role: 'user', content: prompt }], ...(json && { response_format: { type: 'json_object' } }) })
-        });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error((data.error && data.error.message) || 'فشل الاتصال بالخادم');
-        const text = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-        if (!text) throw new Error('لم يتم توليد محتوى');
-        if (!json) return text;
-        return JSON.parse(text.replace(/```json|```/g, '').trim());
+        const text = await Z.ai.ask([{ role: 'user', content: prompt }], { json, maxTokens: 2048, system: 'أنت مدرس جزائري. أجب بالعربية الواضحة.' });
+        return json ? Z.ai.parseJSON(text) : text;
       },
       async run(title, prompt, json, render) {
         $('aiTitle').textContent = title;
@@ -180,6 +189,35 @@
         Z.open('aiModal');
         try { const out = await this.ask(prompt, json); $('aiBody').innerHTML = ''; render(out); }
         catch (e) { $('aiBody').innerHTML = ''; $('aiBody').append(h('div', { class: 'ai-out', text: 'حدث خطأ: ' + e.message })); }
+      },
+      exam(subjectId, n) {
+        const sub = subjects.find((s) => s.id === subjectId);
+        const text = lessons.filter((l) => l.subjectId === subjectId && l.desc).map((l) => '- ' + l.desc).join('\n');
+        if (!text) return Z.toast('أضف وصفًا نصيًا لدروس هذه المادة أولًا', 'err');
+        const prompt = 'أنت أستاذ جزائري. أنشئ امتحانًا من ' + n + ' أسئلة اختيار من متعدد لتلميذ في مادة "' + sub.subject + '" (' + sub.year + ') اعتمادًا على هذه الدروس:\n' + text.slice(0, 3000) +
+          '\nلكل سؤال 4 خيارات وإجابة صحيحة واحدة منسوخة حرفيًا من الخيارات وتفسير قصير. أخرج JSON فقط بالشكل: {"questions":[{"question":"","options":["","","",""],"answer":"","explanation":""}]}';
+        this.run('امتحان ' + sub.subject, prompt, true, (d) => {
+          const qs = Array.isArray(d.questions) ? d.questions : [];
+          if (!qs.length) return $('aiBody').append(h('div', { class: 'ai-out', text: 'تعذّر إنشاء الامتحان. حاول مرة أخرى.' }));
+          let answered = 0, right = 0;
+          const result = h('div', { class: 'card', style: 'text-align:center', hidden: true });
+          qs.forEach((q, k) => {
+            const note = h('p', { class: 'item-meta', hidden: true, text: q.explanation || '' });
+            const box = h('div', { class: 'opts' });
+            (q.options || []).forEach((opt) => {
+              const b = h('button', { class: 'opt', text: opt });
+              b.onclick = () => {
+                box.querySelectorAll('.opt').forEach((x) => { x.disabled = true; if (x.textContent === q.answer) x.classList.add('right'); });
+                if (opt === q.answer) right++; else b.classList.add('wrong');
+                note.hidden = !q.explanation; answered++;
+                if (answered === qs.length) { result.hidden = false; result.textContent = 'نتيجتك: ' + right + ' / ' + qs.length + (right === qs.length ? ' 🎉 ممتاز!' : right >= qs.length / 2 ? ' 👍 جيد' : ' 💪 راجع الدروس وأعد المحاولة'); }
+              };
+              box.append(b);
+            });
+            $('aiBody').append(h('div', { class: 'q' }, h('p', { text: (k + 1) + '. ' + q.question }), box, note));
+          });
+          $('aiBody').append(result);
+        });
       },
       explain(t) { this.run('شرح مبسط 💡', 'أنت مدرس جزائري. اشرح ببساطة وبشكل مباشر المفهوم التالي: "' + t + '". استخدم لغة عربية واضحة وراعِ المنهج الدراسي الجزائري.', false, (o) => $('aiBody').append(h('div', { class: 'ai-out', text: o }))); },
       map(t) { this.run('خريطة ذهنية 🗺️', 'أنشئ خريطة ذهنية نصية هرمية للمفهوم: "' + t + '" بالتنسيق: 1. العنوان 1.1. نقطة فرعية 1.1.1. تفصيل. بالعربية الفصحى.', false, (o) => $('aiBody').append(h('div', { class: 'ai-out', text: o }))); },
