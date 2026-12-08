@@ -35,6 +35,16 @@
     </section>
 
     <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-bell"></i> الإشعارات</h2>
+      <p id="notifState" class="muted" style="margin-bottom:.8rem"></p>
+      <div class="row-btns">
+        <button class="btn" id="notifBtn"><i class="fa-solid fa-bell"></i> تفعيل الإشعارات</button>
+        <button class="btn ghost" id="notifTest">إشعار تجريبي</button>
+      </div>
+      <p class="muted" style="font-size:.85rem;margin-top:.7rem">تُرسَل التنبيهات (الامتحانات، الواجبات، الملاحظات، المراجعة) أثناء فتح التطبيق أو بقائه في الخلفية. لا يمكن إرسالها والتطبيق مغلق تمامًا دون خادم إشعارات.</p>
+    </section>
+
+    <section class="card">
       <h2 class="card-title"><i class="fa-solid fa-shield-halved"></i> النسخ الاحتياطي</h2>
       <p class="muted" style="margin-bottom:.8rem">بياناتك محفوظة على هذا الجهاز فقط. صدّر نسخة حتى لا تضيع إذا مسحت بيانات المتصفح.</p>
       <div class="row-btns">
@@ -69,7 +79,7 @@
   <script src="app.js"></script>
   <script>
     const { $ } = Z;
-    const STORES = ['subjects', 'lessons', 'notes', 'tutors', 'sessions', 'payments'];
+    const STORES = ['subjects', 'lessons', 'notes', 'tutors', 'sessions', 'payments', 'homework', 'cards'];
     const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
 
     async function counts() {
@@ -85,7 +95,8 @@
         app: 'fakkirni', version: 2, exportedAt: new Date().toISOString(),
         subjects: await Z.db.getAll('subjects'), lessons: await Z.db.getAll('lessons'), notes: await Z.db.getAll('notes'),
         tutors: await Z.db.getAll('tutors'), sessions: await Z.db.getAll('sessions'), payments: await Z.db.getAll('payments'),
-        study: Z.study.all(),
+        homework: await Z.db.getAll('homework'), cards: await Z.db.getAll('cards'),
+        study: Z.study.all(), studySubj: Z.study.subj(), grades: lsGet('zk_grades', null),
         schedule: { data: lsGet('zakerni_custom_schedule_v2', {}), subjects: lsGet('zk_subjects', null), slots: lsGet('zk_slots', null) }
       };
       const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
@@ -109,6 +120,8 @@
           for (const r of (d[st] || [])) await Z.db.put(st, r);
         }
         if (d.study) localStorage.setItem('zk_study', JSON.stringify(d.study));
+        if (d.studySubj) localStorage.setItem('zk_study_subj', JSON.stringify(d.studySubj));
+        if (d.grades) localStorage.setItem('zk_grades', JSON.stringify(d.grades));
         if (d.schedule) {
           localStorage.setItem('zakerni_custom_schedule_v2', JSON.stringify(d.schedule.data || {}));
           if (d.schedule.subjects) localStorage.setItem('zk_subjects', JSON.stringify(d.schedule.subjects));
@@ -121,10 +134,18 @@
     $('wipeBtn').onclick = async () => {
       if (!(await Z.confirm('سيتم حذف المواد والدروس والملاحظات نهائيًا. هل أنت متأكد؟', 'احذف الكل'))) return;
       for (const st of STORES) await Z.db.clear(st);
-      try { ['zk_study', 'zakerni_custom_schedule_v2', 'zk_subjects', 'zk_slots'].forEach((k) => localStorage.removeItem(k)); } catch (e) {}
+      try { ['zk_study', 'zk_study_subj', 'zk_grades', 'zk_notified', 'zakerni_custom_schedule_v2', 'zk_subjects', 'zk_slots'].forEach((k) => localStorage.removeItem(k)); } catch (e) {}
       Z.toast('تم حذف كل البيانات'); counts();
     };
 
+    function notifUI() {
+      const p = Z.reminders.permission();
+      $('notifState').textContent = p === 'unsupported' ? 'هذا المتصفح أو التطبيق لا يدعم الإشعارات.' : p === 'granted' ? 'الإشعارات مفعّلة ✅' : p === 'denied' ? 'الإشعارات محجوبة. فعّلها من إعدادات المتصفح أو التطبيق.' : 'الإشعارات غير مفعّلة بعد.';
+      $('notifBtn').hidden = p !== 'default'; $('notifTest').hidden = p !== 'granted';
+    }
+    $('notifBtn').onclick = async () => { const p = await Z.reminders.enable(); Z.toast(p === 'granted' ? 'تم التفعيل' : 'لم يُسمح بالإشعارات', p === 'granted' ? 'ok' : 'err'); notifUI(); };
+    $('notifTest').onclick = async () => { const ok = await Z.reminders.show('فكرني', 'هذا إشعار تجريبي 🎉', 'lessons.html'); Z.toast(ok ? 'أُرسل الإشعار' : 'تعذّر إرسال الإشعار', ok ? 'ok' : 'err'); };
+    notifUI();
     Z.nav('more');
     Z.db.init().then(counts);
   </script>

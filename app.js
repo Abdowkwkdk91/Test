@@ -3,7 +3,7 @@
   const Z = (window.Z = {});
   const root = document.documentElement;
   const NAME = 'ZakerniAppDB_v9';
-  Z.stores = { subjects: 'subjects', lessons: 'lessons', notes: 'notes', tutors: 'tutors', sessions: 'sessions', payments: 'payments' };
+  Z.stores = { subjects: 'subjects', lessons: 'lessons', notes: 'notes', tutors: 'tutors', sessions: 'sessions', payments: 'payments', homework: 'homework', cards: 'cards' };
 
   /* ---------- أدوات صغيرة ---------- */
   Z.$ = (id) => document.getElementById(id);
@@ -139,16 +139,28 @@
   /* ---------- سجل المذاكرة (دقائق يوميًا + سلسلة الأيام) ---------- */
   Z.study = {
     all() { try { return JSON.parse(localStorage.getItem('zk_study') || '{}'); } catch (e) { return {}; } },
-    add(min) {
+    subj() { try { return JSON.parse(localStorage.getItem('zk_study_subj') || '{}'); } catch (e) { return {}; } },
+    add(min, subject) {
       const a = this.all(), k = Z.dayKey();
       a[k] = (a[k] || 0) + min;
       try { localStorage.setItem('zk_study', JSON.stringify(a)); } catch (e) {}
+      if (subject) {
+        const s = this.subj(); s[k] = s[k] || {}; s[k][subject] = (s[k][subject] || 0) + min;
+        try { localStorage.setItem('zk_study_subj', JSON.stringify(s)); } catch (e) {}
+      }
     },
     today() { return this.all()[Z.dayKey()] || 0; },
-    week() {
-      const a = this.all(); let t = 0;
-      for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); t += a[Z.dayKey(d)] || 0; }
-      return t;
+    week() { return this.days(7).reduce((t, x) => t + x.min, 0); },
+    days(n) {   // آخر n يوم من الأقدم إلى الأحدث
+      const a = this.all(), out = [];
+      for (let i = n - 1; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); out.push({ date: Z.dayKey(d), day: d.getDay(), min: a[Z.dayKey(d)] || 0 }); }
+      return out;
+    },
+    total() { return Object.values(this.all()).reduce((t, v) => t + v, 0); },
+    bySubject(n) {
+      const s = this.subj(), out = {};
+      for (let i = 0; i < n; i++) { const d = new Date(); d.setDate(d.getDate() - i); const m = s[Z.dayKey(d)] || {}; Object.keys(m).forEach((k) => { out[k] = (out[k] || 0) + m[k]; }); }
+      return out;
     },
     streak() {
       const a = this.all(); let n = 0; const d = new Date();
@@ -157,6 +169,92 @@
       return n;
     }
   };
+
+  /* ---------- المراجعة المتباعدة: متى يحتاج كل درس مراجعة ---------- */
+  Z.srs = {
+    INT: [1, 3, 7, 14, 30],
+    due(lessons, limit = 5) {
+      const now = Date.now();
+      return lessons.map((l) => {
+        const n = l.reviewCount != null ? l.reviewCount : (l.lastReviewed ? 1 : 0);
+        const last = new Date(l.lastReviewed || l.createdAt).getTime();
+        const days = Math.floor((now - last) / 864e5), need = this.INT[Math.min(n, this.INT.length - 1)];
+        return { l, over: days - need, days, need, n };
+      }).filter((x) => x.over >= 0).sort((x, y) => y.over - x.over).slice(0, limit);
+    },
+    mark(l) { const base = l.reviewCount != null ? l.reviewCount : (l.lastReviewed ? 1 : 0); l.lastReviewed = new Date().toISOString(); l.reviewCount = base + 1; return l; }
+  };
+
+  /* ---------- التنبيهات: تُجمَّع من كل البيانات، وتظهر كإشعارات أثناء فتح التطبيق ---------- */
+  Z.reminders = {
+    async collect() {
+      const g = (s) => Z.db.getAll(s);
+      const [subjects, lessons, notes, hw, tutors, sessions, payments] = await Promise.all([g('subjects'), g('lessons'), g('notes'), g('homework'), g('tutors'), g('sessions'), g('payments')]);
+      const out = [], now = new Date(), t0 = Z.startOfToday();
+      const dd = (d) => Math.round((Z.parseDay(d) - t0) / 864e5);
+      const add = (key, title, body, level, href) => out.push({ key, title, body, level, href });
+      subjects.forEach((s) => {
+        if (!s.date) return; const n = dd(s.date);
+        if (n === 0) add('exam-' + s.id + '-0', 'امتحان ' + s.subject + ' اليوم 🎯', 'بالتوفيق! راجع بهدوء.', 'bad', 'lessons.html');
+        else if (n === 1) add('exam-' + s.id + '-1', 'امتحان ' + s.subject + ' غدًا', 'اجعل اليوم للمراجعة الأخيرة.', 'bad', 'review.html?subject=' + s.id);
+        else if (n === 3) add('exam-' + s.id + '-3', 'بقي 3 أيام على امتحان ' + s.subject, 'ابدأ المراجعة اليوم.', 'warn', 'review.html?subject=' + s.id);
+      });
+      notes.filter((n) => !n.done && n.reminderDate).forEach((n) => {
+        const due = new Date(n.reminderDate + 'T' + (n.reminderTime || '08:00')), min = (due - now) / 6e4;
+        if (due < now) add('note-' + n.id + '-late', 'ملاحظة متأخرة', n.content, 'bad', 'lessons.html');
+        else if (min <= 30 && n.reminderDate === Z.dayKey(now)) add('note-' + n.id + '-' + n.reminderDate, 'تذكير الآن', n.content, 'warn', 'lessons.html');
+      });
+      hw.filter((h) => !h.done && h.due).forEach((h) => {
+        const n = dd(h.due);
+        if (n < 0) add('hw-' + h.id + '-late', 'واجب متأخر: ' + h.title, h.subject || '', 'bad', 'homework.html');
+        else if (n === 0) add('hw-' + h.id + '-0', 'واجب اليوم: ' + h.title, h.subject || '', 'bad', 'homework.html');
+        else if (n === 1) add('hw-' + h.id + '-1', 'واجب غدًا: ' + h.title, h.subject || '', 'warn', 'homework.html');
+      });
+      tutors.filter((t) => t.mode === 'sessions').forEach((t) => {
+        const bought = payments.filter((p) => p.tutorId === t.id).reduce((s, p) => s + (Number(p.sessions) || 0), 0);
+        const used = sessions.filter((s) => s.tutorId === t.id && s.status === 'present').length;
+        const left = bought - used;
+        if (bought && left <= 2) add('priv-' + t.id + '-' + left, 'دروس ' + t.name + ': ' + (left > 0 ? 'بقي ' + left + ' حصص فقط' : 'انتهت الحصص المدفوعة'), 'راجع سجلك قبل الدفعة القادمة.', left > 0 ? 'warn' : 'bad', 'private.html');
+      });
+      const due = Z.srs.due(lessons, 50);
+      if (due.length) add('srs-' + Z.dayKey(), 'لديك ' + due.length + ' ' + (due.length > 2 && due.length < 11 ? 'دروس' : 'درسًا') + ' للمراجعة اليوم', 'مراجعة قصيرة تثبّت المعلومة.', 'warn', 'lessons.html');
+      return out;
+    },
+    supported() { return 'Notification' in window; },
+    permission() { return this.supported() ? Notification.permission : 'unsupported'; },
+    async enable() {
+      if (!this.supported()) return 'unsupported';
+      const p = await Notification.requestPermission();
+      if (p === 'granted') this.start();
+      return p;
+    },
+    async show(title, body, href) {
+      const opt = { body, lang: 'ar', dir: 'rtl', tag: title, data: { href } };
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.register('sw.js'));
+          await navigator.serviceWorker.ready; await reg.showNotification(title, opt); return true;
+        }
+      } catch (e) {}
+      try { new Notification(title, opt); return true; } catch (e) { return false; }
+    },
+    async notify() {
+      if (this.permission() !== 'granted') return;
+      let sent = {}; try { sent = JSON.parse(localStorage.getItem('zk_notified') || '{}'); } catch (e) {}
+      const cutoff = Date.now() - 3 * 864e5; Object.keys(sent).forEach((k) => { if (sent[k] < cutoff) delete sent[k]; });
+      for (const r of await this.collect()) {
+        const id = r.key + '@' + Z.dayKey();
+        if (sent[id]) continue;
+        if (await this.show(r.title, r.body, r.href)) sent[id] = Date.now();
+      }
+      try { localStorage.setItem('zk_notified', JSON.stringify(sent)); } catch (e) {}
+    },
+    start() {
+      if (this._t || this.permission() !== 'granted') return;
+      Z.db.init().then(() => this.notify()); this._t = setInterval(() => this.notify(), 60000);
+    }
+  };
+  document.addEventListener('DOMContentLoaded', () => Z.reminders.start());
 
   /* ---------- شريط التنقل ---------- */
   Z.nav = (active) => {
@@ -241,7 +339,7 @@
     }
 
     /* نجلب أسماء النماذج المتاحة بدل تثبيتها، لأنها تتغير كثيرًا */
-    async function models() {
+    async function models(vision) {
       const c = cfg();
       if (!ready(c)) throw new Error(NO_KEY);
       if (c.provider === 'gemini') {
@@ -256,12 +354,15 @@
       }
       if (c.provider === 'groq') {
         const d = await call((c.base || 'https://api.groq.com/openai') + '/v1/models', { headers: { Authorization: 'Bearer ' + c.key } });
+        if (vision) return (d.data || []).filter((m) => m.active !== false && /llama-4|scout|maverick|vision/.test(m.id) && !/guard|safeguard/.test(m.id)).map((m) => m.id);
         const pref = [/llama-3\.3-70b/, /gpt-oss/, /llama/, /qwen/, /kimi/];
         const rank = (id) => { const k = pref.findIndex((re) => re.test(id)); return k < 0 ? 99 : k; };
         return (d.data || []).filter((m) => m.active !== false && !/whisper|guard|tts|playai|orpheus|embed|compound|safeguard/.test(m.id))
           .map((m) => m.id).sort((x, y) => rank(x) - rank(y));
       }
       const d = await call((c.base || 'https://openrouter.ai/api') + '/v1/models', {});
+      if (vision) return (d.data || []).filter((m) => ((m.architecture && m.architecture.input_modalities) || []).includes('image') && ((String(m.pricing && m.pricing.prompt) === '0' && String(m.pricing && m.pricing.completion) === '0') || /:free$/.test(m.id)))
+        .sort((x, y) => (y.context_length || 0) - (x.context_length || 0)).map((m) => m.id);
       const pref = [/gemini/, /llama/, /qwen/, /gpt-oss/, /deepseek/, /mistral/];
       const rank = (id) => { const k = pref.findIndex((re) => re.test(id)); return k < 0 ? 99 : k; };
       return (d.data || [])
@@ -274,7 +375,8 @@
       const max = opt.maxTokens || 2048;
       if (c.provider === 'gemini') {
         const body = {
-          contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+          contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user',
+            parts: [{ text: m.content }].concat((m.images || []).map((u) => ({ inline_data: { mime_type: u.slice(5, u.indexOf(';')), data: u.split(',')[1] } }))) })),
           generationConfig: { maxOutputTokens: max, ...(opt.json && { responseMimeType: 'application/json' }) }
         };
         if (opt.system) body.systemInstruction = { parts: [{ text: opt.system }] };
@@ -286,7 +388,8 @@
         if (!text) throw new Error(d.promptFeedback && d.promptFeedback.blockReason ? 'حُجب الرد لأسباب أمان. أعد صياغة سؤالك.' : 'لم يصل رد. حاول مرة أخرى.');
         return text;
       }
-      const msgs = (opt.system ? [{ role: 'system', content: opt.system }] : []).concat(messages);
+      const msgs = (opt.system ? [{ role: 'system', content: opt.system }] : []).concat(messages.map((m) => m.images && m.images.length
+        ? { role: m.role, content: [{ type: 'text', text: m.content }].concat(m.images.map((u) => ({ type: 'image_url', image_url: { url: u } }))) } : m));
       const root = c.base || (c.provider === 'groq' ? 'https://api.groq.com/openai' : 'https://openrouter.ai/api');
       const d = await call(root + '/v1/chat/completions', {
         method: 'POST', headers: { ...(c.key ? { Authorization: 'Bearer ' + c.key } : {}), 'Content-Type': 'application/json' },
@@ -300,17 +403,20 @@
     async function ask(messages, opt = {}) {
       const c = cfg();
       if (!ready(c)) throw new Error(NO_KEY);
-      let model = c.model;
+      const VK = 'zk_ai_vmodel_' + c.provider;
+      const saved = () => { try { return localStorage.getItem(VK) || ''; } catch (e) { return ''; } };
+      const keep = (m) => { if (opt.vision) { try { localStorage.setItem(VK, m); } catch (e) {} } else remember(c.provider, m); };
+      let model = opt.vision ? saved() : c.model;
       if (!model) {
-        model = (await models())[0];
-        if (!model) throw new Error('لا توجد نماذج متاحة لهذا المفتاح.');
-        remember(c.provider, model);
+        model = (await models(!!opt.vision))[0];
+        if (!model) throw new Error(opt.vision ? 'لا يتوفر نموذج يقرأ الصور لهذا المفتاح حاليًا.' : 'لا توجد نماذج متاحة لهذا المفتاح.');
+        keep(model);
       }
       try { return await send(c, model, messages, opt); }
       catch (e) {
         if (e.status === 404 && !opt._retry) {   // اسم نموذج قديم: نختار نموذجًا حاليًا ونعيد مرة واحدة
-          const fresh = (await models())[0];
-          if (fresh && fresh !== model) { remember(c.provider, fresh); return ask(messages, { ...opt, _retry: true }); }
+          const fresh = (await models(!!opt.vision))[0];
+          if (fresh && fresh !== model) { keep(fresh); return ask(messages, { ...opt, _retry: true }); }
         }
         throw e;
       }

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>فكرني - الواجبات</title>
+  <script>(function(){var t=null;try{t=localStorage.getItem('zk_theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <style>.page{padding-bottom:2rem}</style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-bar">
+      <div class="brand"><span class="brand-logo" aria-hidden="true">📝</span><span>الواجبات</span></div>
+      <div style="display:flex;gap:.5rem"><a class="icon-btn" href="lessons.html" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></a><button class="icon-btn" data-theme-toggle></button></div>
+    </div>
+    <h1>واجباتك في مكان واحد</h1>
+    <p class="hero-sub">سجّل الواجب مع موعده ولن تنساه</p>
+  </header>
+  <main class="page">
+    <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-pen-to-square"></i> واجب جديد</h2>
+      <div class="field"><label for="hwTitle">الواجب <span class="req">*</span></label><input type="text" id="hwTitle" placeholder="مثال: تمارين 3 و4 ص 52"></div>
+      <div class="two">
+        <div class="field"><label for="hwSub">المادة</label><select id="hwSub"></select></div>
+        <div class="field"><label for="hwDue">موعد التسليم</label><input type="date" id="hwDue"></div>
+      </div>
+      <button class="btn block" id="hwAdd"><i class="fa-solid fa-plus"></i> إضافة الواجب</button>
+    </section>
+    <div class="seg"><button class="on" data-f="todo">قيد الإنجاز</button><button data-f="done">المنجزة</button></div>
+    <section class="card"><div id="list"><div class="empty"><span class="spin"></span></div></div></section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script>
+
+    const { $, h, i } = Z;
+    let subjects = [], items = [], filter = 'todo';
+    const dd = (d) => Math.round((Z.parseDay(d) - Z.startOfToday()) / 864e5);
+
+    async function load() {
+      subjects = await Z.db.getAll('subjects'); items = await Z.db.getAll('homework');
+      const sel = $('hwSub'); sel.innerHTML = '';
+      sel.append(h('option', { value: '', text: 'بدون مادة' }));
+      subjects.forEach((s) => sel.append(h('option', { value: s.id, text: s.subject })));
+      render();
+    }
+    function render() {
+      const box = $('list'); box.innerHTML = '';
+      const list = items.filter((x) => filter === 'done' ? x.done : !x.done)
+        .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (b.id - a.id));
+      if (!list.length) { box.append(h('div', { class: 'empty' }, i(filter === 'done' ? 'check-double' : 'face-smile'), filter === 'done' ? 'لا توجد واجبات منجزة بعد.' : 'لا واجبات الآن. استمتع بوقتك 🎉')); return; }
+      list.forEach((x) => {
+        const n = x.due ? dd(x.due) : null;
+        const cls = x.done ? 'done' : n == null ? 'tbd' : n < 0 ? 'late' : n <= 1 ? 'urgent' : '';
+        const label = n == null ? 'بلا موعد' : n < 0 ? 'متأخر بـ ' + (-n) + ' يوم' : n === 0 ? 'اليوم' : n === 1 ? 'غدًا' : 'بعد ' + n + ' يوم';
+        box.append(h('div', { class: 'item ' + cls },
+          h('input', { type: 'checkbox', class: 'check', 'aria-label': 'تمّ', checked: x.done ? true : null,
+            onchange: async (e) => { x.done = e.target.checked; x.doneAt = x.done ? new Date().toISOString() : null; await Z.db.put('homework', x); if (x.done) Z.toast('أحسنت! أنهيت واجبًا 🎉', 'ok'); render(); } }),
+          h('div', { class: 'item-main' }, h('p', { text: x.title }),
+            h('span', { class: 'item-meta', text: (x.subject ? x.subject + ' · ' : '') + (x.due ? Z.fmtDate(Z.parseDay(x.due)) + ' · ' : '') + (x.done ? 'منجز' : label) })),
+          h('button', { class: 'btn ghost icon', 'aria-label': 'حذف', onclick: async () => { await Z.db.delete('homework', x.id); items = items.filter((y) => y.id !== x.id); render(); } }, i('trash'))));
+      });
+    }
+    $('hwAdd').onclick = async () => {
+      const title = $('hwTitle').value.trim();
+      if (!title) return Z.toast('اكتب الواجب أولًا', 'err');
+      const sid = Number($('hwSub').value) || null; const s = subjects.find((x) => x.id === sid);
+      const rec = { title, subjectId: sid, subject: s ? s.subject : '', due: $('hwDue').value || null, done: false, createdAt: new Date().toISOString() };
+      rec.id = await Z.db.add('homework', rec); items.push(rec);
+      $('hwTitle').value = ''; $('hwDue').value = ''; filter = 'todo';
+      document.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('on', b.dataset.f === 'todo'));
+      Z.toast('تمت إضافة الواجب', 'ok'); render();
+    };
+    document.querySelectorAll('.seg button').forEach((b) => b.onclick = () => {
+      filter = b.dataset.f; document.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('on', x === b)); render();
+    });
+    Z.db.init().then(load).catch(() => { $('list').innerHTML = 'تعذّر فتح قاعدة البيانات.'; });
+
+  </script>
+</body>
+</html>

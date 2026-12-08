@@ -8,6 +8,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css">
+  <style>
+    .tools{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-bottom:1rem}
+    .tool{display:flex;align-items:center;gap:.7rem;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:.85rem;text-decoration:none;color:var(--text);font-weight:700;box-shadow:var(--shadow)}
+    .tool span{width:42px;height:42px;border-radius:13px;background:var(--soft);display:grid;place-items:center;font-size:1.4rem}
+    .tool:active{transform:scale(.98)}
+  </style>
 </head>
 <body>
   <header class="hero">
@@ -36,6 +42,24 @@
       <div class="stat"><b id="stSub">0</b><span>مواد</span></div>
       <div class="stat"><b id="stLes">0</b><span>دروس</span></div>
       <div class="stat"><b id="stDone">0</b><span>محفوظة</span></div>
+    </div>
+
+    <section class="card" id="alertsCard" hidden>
+      <h2 class="card-title"><i class="fa-solid fa-bell"></i> تنبيهات اليوم</h2>
+      <div id="alerts"></div>
+      <button class="btn ghost sm" id="enableNotif" hidden><i class="fa-solid fa-bell"></i> فعّل الإشعارات</button>
+    </section>
+
+    <section class="card" id="srsCard" hidden>
+      <h2 class="card-title"><i class="fa-solid fa-rotate"></i> مراجعة اليوم</h2>
+      <div id="srsList"></div>
+    </section>
+
+    <div class="tools">
+      <a class="tool" href="grades.html"><span>🧮</span>حاسبة المعدل</a>
+      <a class="tool" href="homework.html"><span>📝</span>الواجبات</a>
+      <a class="tool" href="cards.html"><span>🃏</span>بطاقات الحفظ</a>
+      <a class="tool" href="stats.html"><span>📊</span>تقريري</a>
     </div>
 
     <section class="card">
@@ -109,7 +133,41 @@
       renderNext(subjects);
       renderNotes(notes);
       renderExams(subjects, lessons);
+      renderSrs(lessons);
+      renderAlerts();
     }
+
+    /* ---- مراجعة اليوم (متباعدة) ---- */
+    function renderSrs(lessons) {
+      const due = Z.srs.due(lessons, 5), card = $('srsCard'), box = $('srsList');
+      card.hidden = !due.length; box.innerHTML = '';
+      Z.db.getAll('subjects').then((subs) => {
+        due.forEach(({ l, days, n }) => {
+          const sub = subs.find((x) => x.id === l.subjectId);
+          box.append(h('div', { class: 'item warn' },
+            h('div', { class: 'item-main' }, h('p', { text: l.desc || 'درس بالصور' }),
+              h('span', { class: 'item-meta', text: (sub ? sub.subject + ' · ' : '') + (n ? 'آخر مراجعة قبل ' + days + ' يوم' : 'لم تُراجَع بعد') })),
+            h('div', { class: 'item-actions' },
+              h('a', { class: 'btn ghost icon', href: 'review.html' + (sub ? '?subject=' + sub.id : ''), 'aria-label': 'فتح' }, i('book-open')),
+              h('button', { class: 'btn ok icon', 'aria-label': 'راجعته', onclick: async () => { Z.srs.mark(l); await Z.db.put('lessons', l); Z.toast('أحسنت! سُجّلت المراجعة', 'ok'); refresh(); } }, i('check')))));
+        });
+      });
+    }
+
+    /* ---- تنبيهات اليوم ---- */
+    async function renderAlerts() {
+      const list = (await Z.reminders.collect()).filter((r) => !/^srs-/.test(r.key));
+      const card = $('alertsCard'), box = $('alerts'); box.innerHTML = '';
+      const perm = Z.reminders.permission();
+      $('enableNotif').hidden = !(Z.reminders.supported() && perm === 'default');
+      card.hidden = !list.length && $('enableNotif').hidden;
+      list.slice(0, 5).forEach((r) => box.append(h('a', { class: 'item ' + (r.level === 'bad' ? 'late' : 'warn'), href: r.href, style: 'text-decoration:none;color:inherit' },
+        h('div', { class: 'item-main' }, h('h3', { text: r.title }), r.body ? h('span', { class: 'item-meta', text: r.body }) : null))));
+    }
+    $('enableNotif').onclick = async () => {
+      const p = await Z.reminders.enable();
+      Z.toast(p === 'granted' ? 'تم تفعيل الإشعارات' : 'لم يُسمح بالإشعارات', p === 'granted' ? 'ok' : 'err'); renderAlerts();
+    };
 
     /* ---- العد التنازلي ---- */
     function renderNext(subjects) {

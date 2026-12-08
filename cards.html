@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>فكرني - بطاقات الحفظ</title>
+  <script>(function(){var t=null;try{t=localStorage.getItem('zk_theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <style>.page{padding-bottom:2rem}</style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-bar">
+      <div class="brand"><span class="brand-logo" aria-hidden="true">🃏</span><span>بطاقات الحفظ</span></div>
+      <div style="display:flex;gap:.5rem"><a class="icon-btn" href="lessons.html" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></a><button class="icon-btn" data-theme-toggle></button></div>
+    </div>
+    <h1>بطاقاتك المحفوظة</h1>
+    <p class="hero-sub">راجع الأسئلة والأجوبة متى شئت</p>
+  </header>
+  <main class="page">
+    <div class="chips" id="chips"></div>
+    <section class="card" id="viewer"></section>
+    <div class="row-btns" style="margin-bottom:1rem">
+      <button class="btn" id="addBtn"><i class="fa-solid fa-plus"></i> بطاقة</button>
+      <button class="btn ghost" id="shuffle"><i class="fa-solid fa-shuffle"></i> خلط</button>
+    </div>
+    <section class="card"><h2 class="card-title"><i class="fa-solid fa-layer-group"></i> كل البطاقات <span class="badge" id="count">0</span></h2><div id="list"></div></section>
+  </main>
+  <div class="sheet-wrap" id="cardModal">
+    <div class="sheet">
+      <h2>بطاقة جديدة</h2>
+      <div class="field"><label for="cSub">المادة</label><select id="cSub"></select></div>
+      <div class="field"><label for="cQ">السؤال <span class="req">*</span></label><textarea id="cQ" rows="2"></textarea></div>
+      <div class="field"><label for="cA">الجواب <span class="req">*</span></label><textarea id="cA" rows="2"></textarea></div>
+      <div class="row-btns"><button class="btn ok" id="cSave">حفظ</button><button class="btn ghost" data-close>إلغاء</button></div>
+    </div>
+  </div>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script>
+
+    const { $, h, i } = Z;
+    let subjects = [], cards = [], sub = 'all', idx = 0, order = [];
+
+    async function load() {
+      subjects = await Z.db.getAll('subjects'); cards = await Z.db.getAll('cards'); build(); render();
+    }
+    const view = () => cards.filter((c) => sub === 'all' || c.subjectId === sub);
+    function build() { order = view().map((c) => c.id); idx = 0; }
+    function render() {
+      const ch = $('chips'); ch.innerHTML = '';
+      const mk = (id, l) => h('button', { class: 'chip' + (sub === id ? ' on' : ''), text: l, onclick: () => { sub = id; build(); render(); } });
+      ch.append(mk('all', 'الكل'), ...subjects.map((s) => mk(s.id, s.subject)));
+      const v = $('viewer'); v.innerHTML = '';
+      const byId = Object.fromEntries(cards.map((c) => [c.id, c]));
+      const cur = byId[order[idx]];
+      if (!cur) {
+        v.append(h('div', { class: 'empty' }, i('layer-group'), 'لا توجد بطاقات هنا. أنشئها بالذكاء الاصطناعي من صفحة المراجعة (🃏 بطاقات ثم حفظ)، أو أضفها يدويًا.'));
+      } else {
+        const f = h('div', { class: 'flash', onclick: () => f.classList.toggle('flip') },
+          h('div', { class: 'flash-in' }, h('div', { class: 'flash-face flash-front', text: cur.question }), h('div', { class: 'flash-face flash-back', text: cur.answer })));
+        v.append(h('div', { class: 'item-meta', style: 'text-align:center;margin-bottom:.5rem', text: 'اضغط البطاقة لقلبها' }), f,
+          h('div', { class: 'flash-nav' },
+            h('button', { class: 'btn sm', text: 'السابق', onclick: () => { idx = (idx - 1 + order.length) % order.length; render(); } }),
+            h('b', { text: (idx + 1) + ' / ' + order.length }),
+            h('button', { class: 'btn sm', text: 'التالي', onclick: () => { idx = (idx + 1) % order.length; render(); } })));
+      }
+      $('count').textContent = view().length;
+      const L = $('list'); L.innerHTML = '';
+      view().forEach((c) => L.append(h('div', { class: 'item' },
+        h('div', { class: 'item-main' }, h('h3', { text: c.question }), h('p', { text: c.answer }), h('span', { class: 'item-meta', text: (subjects.find((s) => s.id === c.subjectId) || {}).subject || '' })),
+        h('button', { class: 'btn ghost icon', 'aria-label': 'حذف', onclick: async () => { await Z.db.delete('cards', c.id); cards = cards.filter((x) => x.id !== c.id); build(); render(); } }, i('trash')))));
+    }
+    $('shuffle').onclick = () => { for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; } idx = 0; render(); Z.toast('تم الخلط'); };
+    $('addBtn').onclick = () => {
+      const s = $('cSub'); s.innerHTML = ''; s.append(h('option', { value: '', text: '-- بدون مادة --' }));
+      subjects.forEach((x) => s.append(h('option', { value: x.id, text: x.subject })));
+      if (sub !== 'all') s.value = sub; $('cQ').value = ''; $('cA').value = ''; Z.open('cardModal');
+    };
+    $('cSave').onclick = async () => {
+      const q = $('cQ').value.trim(), a = $('cA').value.trim();
+      if (!q || !a) return Z.toast('اكتب السؤال والجواب', 'err');
+      const rec = { subjectId: Number($('cSub').value) || null, question: q, answer: a, createdAt: new Date().toISOString() };
+      rec.id = await Z.db.add('cards', rec); cards.push(rec); Z.close('cardModal'); build(); render(); Z.toast('تم الحفظ', 'ok');
+    };
+    Z.db.init().then(load);
+
+  </script>
+</body>
+</html>

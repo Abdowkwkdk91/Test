@@ -27,6 +27,11 @@
         <button data-mode="long">استراحة طويلة</button>
       </div>
 
+      <div class="field" style="max-width:340px;margin:0 auto 1rem;text-align:start">
+        <label for="tSubj">مادة المذاكرة (اختياري)</label>
+        <select id="tSubj"><option value="">بدون مادة</option></select>
+      </div>
+
       <div class="ring" aria-live="off">
         <svg viewBox="0 0 200 200" aria-hidden="true">
           <circle class="bg" cx="100" cy="100" r="90"></circle>
@@ -105,7 +110,7 @@
     function finish() {
       stop(); beep();
       if (mode === 'focus') {
-        Z.study.add(dur.focus); doneFocus++;
+        Z.study.add(dur.focus, $('tSubj').value); doneFocus++;
         try { localStorage.setItem('zk_sess_' + Z.dayKey(), doneFocus); } catch (e) {}
         Z.toast('أحسنت! أنهيت جلسة تركيز 🎉', 'ok');
         setMode(doneFocus % 4 === 0 ? 'long' : 'short');
@@ -136,6 +141,12 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden && running()) loop(); });
 
     Z.nav('timer'); draw(); stats();
+    Z.db.init().then(() => Z.db.getAll('subjects')).then((subs) => {
+      const sel = $('tSubj'); const last = (() => { try { return localStorage.getItem('zk_timer_subj') || ''; } catch (e) { return ''; } })();
+      subs.forEach((x) => { const o = document.createElement('option'); o.value = x.subject; o.textContent = x.subject; sel.append(o); });
+      if (last && subs.some((x) => x.subject === last)) sel.value = last;
+    });
+    $('tSubj').onchange = (e) => { try { localStorage.setItem('zk_timer_subj', e.target.value); } catch (x) {} };
   </script>
 </body>
 </html>

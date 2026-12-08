@@ -198,3 +198,6 @@ textarea{resize:vertical}
 :focus-visible{outline:3px solid var(--primary);outline-offset:2px}
 .hero :focus-visible{outline-color:#fff}
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01ms !important;animation-duration:.01ms !important}}
+
+/* نصوص مختلطة (عربي + معادلات): كل نص يأخذ اتجاهه من أول حرف فيه */
+.opt,.q p,.ai-out,.lesson-desc,.item-main p,.rec p{unicode-bidi:plaintext}

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>فكرني - حاسبة المعدل</title>
+  <script>(function(){var t=null;try{t=localStorage.getItem('zk_theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <style>.page{padding-bottom:2rem}
+.grow{background:var(--bg);border-radius:16px;padding:.8rem;margin-bottom:.7rem;border:1px solid var(--line)}
+.grow .top{display:flex;gap:.5rem;align-items:center;margin-bottom:.5rem}
+.grow .top input[type=text]{flex:1}
+.grow .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}
+.grow label{font-size:.78rem;color:var(--muted);display:block}
+.grow input{padding:.5rem .4rem;text-align:center;min-height:42px}
+.gavg{display:flex;justify-content:space-between;margin-top:.5rem;font-size:.9rem}
+.res{text-align:center}
+.res .big{font-size:3.4rem;font-weight:800;line-height:1.2}
+.res.ok .big{color:var(--ok)} .res.mid .big{color:var(--warn)} .res.bad .big{color:var(--danger)}
+.need{background:var(--soft);border-radius:14px;padding:.9rem;font-weight:700;text-align:center;min-height:56px}
+.hint{font-size:.85rem;color:var(--muted);margin-top:.4rem}
+</style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-bar">
+      <div class="brand"><span class="brand-logo" aria-hidden="true">🧮</span><span>حاسبة المعدل</span></div>
+      <div style="display:flex;gap:.5rem"><a class="icon-btn" href="lessons.html" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></a><button class="icon-btn" data-theme-toggle></button></div>
+    </div>
+    <h1>احسب معدلك بسهولة</h1>
+    <p class="hero-sub">وتعرّف كم تحتاج في الاختبار القادم</p>
+  </header>
+  <main class="page">
+    <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-sliders"></i> طريقة الحساب</h2>
+      <select id="formula" aria-label="طريقة الحساب">
+        <option value="w">(الفرض + 2×الاختبار) ÷ 3</option>
+        <option value="avg">(الفرض + الاختبار) ÷ 2</option>
+      </select>
+      <p class="hint">اختر الطريقة المعتمدة في مستواك. المعاملات الجاهزة تقريبية، عدّلها حسب شعبتك.</p>
+    </section>
+
+    <div id="rows"></div>
+    <div class="row-btns" style="margin-bottom:1rem">
+      <button class="btn" id="addRow"><i class="fa-solid fa-plus"></i> مادة</button>
+      <button class="btn ghost" id="fromApp"><i class="fa-solid fa-book"></i> موادي</button>
+      <button class="btn ghost" id="preset"><i class="fa-solid fa-list"></i> مواد شائعة</button>
+    </div>
+
+    <section class="card res" id="resCard">
+      <small>معدل الفصل</small>
+      <div class="big" id="avg">--</div>
+      <p id="verdict" class="muted"></p>
+      <p class="hint" id="coefInfo"></p>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-bullseye"></i> كم أحتاج في الاختبار؟</h2>
+      <div class="two">
+        <div class="field"><label for="needSub">المادة</label><select id="needSub"></select></div>
+        <div class="field"><label for="target">المعدل المطلوب</label><input type="number" id="target" min="0" max="20" step="0.01" value="10" inputmode="decimal"></div>
+      </div>
+      <div id="need" class="need"></div>
+      <p class="hint">يُحسب بالاعتماد على المواد المكتملة (فرض واختبار)، وتُترك المواد الناقصة خارج الحساب.</p>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script>
+
+    const { $, h, i } = Z;
+    const KEY = 'zk_grades';
+    const PRESET = [['اللغة العربية', 5], ['الرياضيات', 4], ['اللغة الفرنسية', 3], ['اللغة الإنجليزية', 2], ['العلوم الطبيعية', 2], ['العلوم الفيزيائية', 2], ['التاريخ والجغرافيا', 3], ['التربية الإسلامية', 2]];
+    let st = { formula: 'w', target: 10, rows: [] };
+    try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) {}
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+    const num = (v) => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : Math.min(20, Math.max(0, n)); };
+
+    /* ---- الحساب (دوال خالصة) ---- */
+    function subjAvg(r, formula) {
+      const hw = num(r.hw), ex = num(r.exam);
+      if (hw == null || ex == null) return null;
+      return formula === 'avg' ? (hw + ex) / 2 : (hw + 2 * ex) / 3;
+    }
+    function general(rows, formula) {
+      let sum = 0, coefs = 0;
+      rows.forEach((r) => { const a = subjAvg(r, formula), c = parseFloat(r.coef) || 0; if (a != null && c > 0) { sum += a * c; coefs += c; } });
+      return coefs ? { avg: sum / coefs, coefs } : null;
+    }
+    function neededExam(rows, idx, target, formula) {
+      const s = rows[idx]; const c = parseFloat(s.coef) || 0, hw = num(s.hw);
+      if (!c || hw == null) return { err: 'أدخل معامل المادة ونقطة الفرض أولًا.' };
+      let sum = 0, coefs = 0;
+      rows.forEach((r, k) => { if (k === idx) return; const a = subjAvg(r, formula), cc = parseFloat(r.coef) || 0; if (a != null && cc > 0) { sum += a * cc; coefs += cc; } });
+      const total = coefs + c, avgS = (target * total - sum) / c;
+      const x = formula === 'avg' ? 2 * avgS - hw : (3 * avgS - hw) / 2;
+      return { x, avgS };
+    }
+
+    /* ---- العرض ---- */
+    function renderRows() {
+      const box = $('rows'); box.innerHTML = '';
+      st.rows.forEach((r, k) => {
+        const out = h('b', { text: '--' });
+        const mk = (label, field, extra) => h('div', {}, h('label', { text: label }),
+          h('input', { type: 'text', inputmode: 'decimal', value: r[field] == null ? '' : r[field], 'aria-label': label, ...extra,
+            oninput: (e) => { r[field] = e.target.value; recalc(); } }));
+        const row = h('div', { class: 'grow' },
+          h('div', { class: 'top' },
+            h('input', { type: 'text', value: r.name || '', placeholder: 'اسم المادة', 'aria-label': 'اسم المادة', oninput: (e) => { r.name = e.target.value; recalc(true); } }),
+            h('button', { class: 'btn ghost icon', 'aria-label': 'حذف', onclick: () => { st.rows.splice(k, 1); save(); renderRows(); recalc(true); } }, i('trash'))),
+          h('div', { class: 'grid3' }, mk('المعامل', 'coef'), mk('الفرض /20', 'hw'), mk('الاختبار /20', 'exam')),
+          h('div', { class: 'gavg' }, h('span', { class: 'muted', text: 'معدل المادة' }), out));
+        row._out = out; row._r = r; box.append(row);
+      });
+      recalc(true);
+    }
+    function recalc(refreshSelect) {
+      [...$('rows').children].forEach((row) => { const a = subjAvg(row._r, st.formula); row._out.textContent = a == null ? '--' : a.toFixed(2); });
+      const g = general(st.rows, st.formula), card = $('resCard');
+      card.className = 'card res';
+      if (!g) { $('avg').textContent = '--'; $('verdict').textContent = 'أدخل الفرض والاختبار لمادة واحدة على الأقل.'; $('coefInfo').textContent = ''; }
+      else {
+        $('avg').textContent = g.avg.toFixed(2);
+        card.classList.add(g.avg >= 14 ? 'ok' : g.avg >= 10 ? 'mid' : 'bad');
+        $('verdict').textContent = g.avg >= 16 ? 'ممتاز 🌟' : g.avg >= 14 ? 'جيد جدًا 👏' : g.avg >= 12 ? 'جيد 👍' : g.avg >= 10 ? 'مقبول، واصل الجهد' : 'تحتاج مجهودًا أكبر 💪';
+        $('coefInfo').textContent = 'مجموع المعاملات المحسوبة: ' + g.coefs;
+      }
+      if (refreshSelect) fillNeed();
+      showNeed(); save();
+    }
+    function fillNeed() {
+      const sel = $('needSub'), cur = sel.value; sel.innerHTML = '';
+      st.rows.forEach((r, k) => sel.append(h('option', { value: k, text: r.name || 'مادة ' + (k + 1) })));
+      if (cur && st.rows[cur]) sel.value = cur;
+    }
+    function showNeed() {
+      const box = $('need'); const idx = Number($('needSub').value);
+      if (!st.rows.length || isNaN(idx) || !st.rows[idx]) { box.textContent = 'أضف مادة أولًا.'; return; }
+      st.target = num($('target').value) == null ? 10 : num($('target').value);
+      const r = neededExam(st.rows, idx, st.target, st.formula);
+      if (r.err) { box.textContent = r.err; box.style.color = ''; return; }
+      if (r.x <= 0) { box.textContent = 'حققت المعدل المطلوب حتى بنقطة 0 في الاختبار 🎉'; box.style.color = 'var(--ok)'; }
+      else if (r.x > 20) { box.textContent = 'لا يمكن بلوغ ' + st.target + ' بهذه المادة وحدها (يلزم ' + r.x.toFixed(1) + ' من 20).'; box.style.color = 'var(--danger)'; }
+      else { box.textContent = 'تحتاج ' + r.x.toFixed(2) + ' / 20 في اختبار ' + (st.rows[idx].name || 'المادة'); box.style.color = r.x > 15 ? 'var(--warn)' : 'var(--ok)'; }
+    }
+
+    $('formula').value = st.formula; $('target').value = st.target;
+    $('formula').onchange = (e) => { st.formula = e.target.value; recalc(); };
+    $('needSub').onchange = showNeed; $('target').oninput = () => { showNeed(); save(); };
+    $('addRow').onclick = () => { st.rows.push({ name: '', coef: '1', hw: '', exam: '' }); save(); renderRows(); };
+    $('preset').onclick = () => { PRESET.forEach(([n, c]) => { if (!st.rows.some((r) => r.name === n)) st.rows.push({ name: n, coef: String(c), hw: '', exam: '' }); }); save(); renderRows(); };
+    $('fromApp').onclick = async () => {
+      await Z.db.init(); const subs = await Z.db.getAll('subjects'); let added = 0;
+      subs.forEach((s) => { if (!st.rows.some((r) => r.name === s.subject)) { st.rows.push({ name: s.subject, coef: '1', hw: '', exam: '' }); added++; } });
+      save(); renderRows(); Z.toast(added ? 'أُضيفت ' + added + ' مواد، عدّل المعاملات' : 'لا توجد مواد جديدة', added ? 'ok' : '');
+    };
+    if (!st.rows.length) { PRESET.slice(0, 4).forEach(([n, c]) => st.rows.push({ name: n, coef: String(c), hw: '', exam: '' })); }
+    renderRows();
+
+  </script>
+</body>
+</html>

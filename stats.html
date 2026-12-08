@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>فكرني - تقريري</title>
+  <script>(function(){var t=null;try{t=localStorage.getItem('zk_theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <style>.page{padding-bottom:2rem}
+.lvl-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:.6rem}
+.lvl-name{font-size:1.5rem;font-weight:800;color:var(--primary)}
+.pts{text-align:center}.pts b{display:block;font-size:2rem;line-height:1.1}.pts span{font-size:.8rem;color:var(--muted)}
+.chart{display:flex;align-items:flex-end;gap:.4rem;height:170px;padding-top:.5rem}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.col .v{font-size:.72rem;color:var(--muted);height:1.2rem}
+.col .b{width:100%;max-width:34px;background:var(--soft);border-radius:8px 8px 4px 4px;min-height:4px;transition:height .5s}
+.col .b.on{background:var(--btn)} .col .b.today{background:var(--ok)}
+.col .d{font-size:.72rem;margin-top:.3rem;color:var(--muted)}
+.hbar{margin-bottom:.7rem}
+.hbar .top{display:flex;justify-content:space-between;font-size:.92rem}
+.badges{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+.bd{background:var(--bg);border-radius:16px;padding:.7rem .3rem;text-align:center;border:2px solid transparent}
+.bd .e{font-size:1.9rem;filter:grayscale(1);opacity:.35}
+.bd small{display:block;font-size:.74rem;line-height:1.3;color:var(--muted);margin-top:.2rem}
+.bd.on{border-color:var(--ok)} .bd.on .e{filter:none;opacity:1} .bd.on small{color:var(--text);font-weight:700}
+.hint{font-size:.85rem;color:var(--muted);margin-top:.4rem}
+</style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-bar">
+      <div class="brand"><span class="brand-logo" aria-hidden="true">📊</span><span>تقريري</span></div>
+      <div style="display:flex;gap:.5rem"><a class="icon-btn" href="lessons.html" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></a><button class="icon-btn" data-theme-toggle></button></div>
+    </div>
+    <h1>تقريرك الأسبوعي</h1>
+    <p class="hero-sub">مذاكرتك وإنجازاتك في مكان واحد</p>
+  </header>
+  <main class="page">
+    <section class="card lvl">
+      <div class="lvl-top"><div><small class="muted">مستواك</small><div class="lvl-name" id="lvlName">--</div></div><div class="pts"><b id="pts">0</b><span>نقطة</span></div></div>
+      <div class="bar"><i id="lvlBar" style="width:0"></i></div>
+      <p class="hint" id="lvlNext"></p>
+    </section>
+
+    <div class="stats">
+      <div class="stat"><b id="sWeek">0</b><span>دقيقة هذا الأسبوع</span></div>
+      <div class="stat"><b id="sToday">0</b><span>دقيقة اليوم</span></div>
+      <div class="stat"><b id="sStreak">0</b><span>أيام متتالية</span></div>
+    </div>
+
+    <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-chart-column"></i> مذاكرة آخر 7 أيام</h2>
+      <div class="chart" id="chart"></div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-stopwatch"></i> الوقت حسب المادة (من المؤقت)</h2>
+      <div id="bySub"></div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-book-open"></i> مراجعتك لكل مادة</h2>
+      <div id="rev"></div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title"><i class="fa-solid fa-trophy"></i> إنجازاتك <span class="badge ok" id="bCount"></span></h2>
+      <div class="badges" id="badges"></div>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script>
+
+    const { $, h, i } = Z;
+    const DAY = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+    const LEVELS = [[0, 'مبتدئ 🌱'], [100, 'مجتهد ✏️'], [300, 'متميز ⭐'], [700, 'بطل 🏅'], [1500, 'أسطورة 🏆']];
+
+    async function load() {
+      const [subjects, lessons, hw, cards] = await Promise.all([Z.db.getAll('subjects'), Z.db.getAll('lessons'), Z.db.getAll('homework'), Z.db.getAll('cards')]);
+      const memorized = lessons.filter((l) => l.done).length;
+      const reviews = lessons.reduce((t, l) => t + (l.reviewCount != null ? l.reviewCount : (l.lastReviewed ? 1 : 0)), 0);
+      const hwDone = hw.filter((x) => x.done).length;
+      const total = Z.study.total(), streak = Z.study.streak();
+      const points = total + memorized * 10 + reviews * 5 + hwDone * 8 + cards.length * 2;
+
+      /* المستوى */
+      let lv = 0; LEVELS.forEach((l, k) => { if (points >= l[0]) lv = k; });
+      $('lvlName').textContent = LEVELS[lv][1]; $('pts').textContent = points;
+      const next = LEVELS[lv + 1];
+      $('lvlBar').style.width = next ? Math.round((points - LEVELS[lv][0]) / (next[0] - LEVELS[lv][0]) * 100) + '%' : '100%';
+      $('lvlNext').textContent = next ? 'بقي ' + (next[0] - points) + ' نقطة للوصول إلى: ' + next[1] : 'وصلت لأعلى مستوى، أحسنت!';
+
+      $('sWeek').textContent = Z.study.week(); $('sToday').textContent = Z.study.today(); $('sStreak').textContent = streak;
+
+      /* الرسم الأسبوعي */
+      const days = Z.study.days(7), max = Math.max(30, ...days.map((d) => d.min)), box = $('chart'); box.innerHTML = '';
+      days.forEach((d, k) => box.append(h('div', { class: 'col' },
+        h('div', { class: 'v', text: d.min || '' }),
+        h('div', { class: 'b ' + (k === 6 ? 'today' : d.min ? 'on' : ''), style: 'height:' + Math.max(3, Math.round(d.min / max * 120)) + 'px' }),
+        h('div', { class: 'd', text: DAY[d.day] }))));
+
+      /* حسب المادة */
+      const bs = Z.study.bySubject(7), keys = Object.keys(bs).sort((a, b) => bs[b] - bs[a]), mx = Math.max(1, ...Object.values(bs));
+      const sb = $('bySub'); sb.innerHTML = '';
+      if (!keys.length) sb.append(h('div', { class: 'empty' }, i('stopwatch'), 'اختر مادة في صفحة المؤقت قبل الجلسة لتظهر هنا.'));
+      keys.forEach((k) => sb.append(h('div', { class: 'hbar' }, h('div', { class: 'top' }, h('span', { text: k }), h('b', { text: bs[k] + ' د' })), h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.round(bs[k] / mx * 100) + '%' })))));
+
+      /* مراجعة كل مادة */
+      const rv = $('rev'); rv.innerHTML = '';
+      const rows = subjects.map((s) => {
+        const ls = lessons.filter((l) => l.subjectId === s.id);
+        return { s, n: ls.length, done: ls.filter((l) => l.done).length, rc: ls.reduce((t, l) => t + (l.reviewCount != null ? l.reviewCount : (l.lastReviewed ? 1 : 0)), 0) };
+      }).filter((r) => r.n);
+      if (!rows.length) rv.append(h('div', { class: 'empty' }, i('book'), 'أضف دروسًا لترى تقدمك في كل مادة.'));
+      const most = rows.length > 1 ? rows.reduce((a, b) => b.rc > a.rc ? b : a) : null, least = rows.length > 1 ? rows.reduce((a, b) => b.rc < a.rc ? b : a) : null;
+      rows.forEach((r) => rv.append(h('div', { class: 'hbar' },
+        h('div', { class: 'top' }, h('span', {}, r.s.subject + ' ', most && most === r && most !== least ? h('span', { class: 'badge ok', text: 'الأكثر مراجعة' }) : null, least && least === r && most !== least ? h('span', { class: 'badge warn', text: 'الأقل مراجعة' }) : null),
+          h('b', { text: r.done + '/' + r.n })),
+        h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.round(r.done / r.n * 100) + '%' })),
+        h('div', { class: 'item-meta', text: r.rc + ' مراجعة' }))));
+
+      /* الإنجازات */
+      const B = [
+        ['🔥', 'سلسلة 3 أيام', streak >= 3], ['🔥', 'سلسلة أسبوع', streak >= 7], ['🏆', 'سلسلة شهر', streak >= 30],
+        ['📘', 'أول درس', lessons.length >= 1], ['📚', '10 دروس', lessons.length >= 10], ['🧠', 'حفظت 5 دروس', memorized >= 5],
+        ['🎓', 'حفظت 15 درسًا', memorized >= 15], ['⏱️', '10 ساعات مذاكرة', total >= 600], ['🚀', '50 ساعة مذاكرة', total >= 3000],
+        ['📝', '5 واجبات منجزة', hwDone >= 5], ['🃏', '10 بطاقات', cards.length >= 10], ['🗂️', '3 مواد', subjects.length >= 3]
+      ];
+      const bx = $('badges'); bx.innerHTML = '';
+      B.forEach(([e, t, ok]) => bx.append(h('div', { class: 'bd' + (ok ? ' on' : '') }, h('div', { class: 'e', text: e }), h('small', { text: t }))));
+      $('bCount').textContent = B.filter((b) => b[2]).length + ' / ' + B.length;
+    }
+    Z.db.init().then(load);
+
+  </script>
+</body>
+</html>

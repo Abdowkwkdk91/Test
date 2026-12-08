@@ -8,6 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css">
+  <style>.sumbox{background:var(--bg);border-radius:12px;padding:.5rem .8rem;margin:.5rem 0}.sumbox summary{cursor:pointer;font-weight:700}</style>
 </head>
 <body>
   <header class="hero">
@@ -119,25 +120,28 @@
     function lessonCard(l) {
       const days = l.lastReviewed ? Math.floor((Date.now() - new Date(l.lastReviewed)) / 864e5) : null;
       const stale = !l.done && (days === null || days >= 7);
-      const topic = subjName(l.subjectId) + (l.desc ? ' - ' + l.desc : '');
+      const topic = subjName(l.subjectId) + (l.desc ? ' - ' + l.desc : '') + (l.summary ? ' | ' + l.summary.slice(0, 700) : '');
       return h('article', { class: 'lesson' + (l.done ? ' done' : '') },
         h('div', { class: 'lesson-head' },
           h('h3', { text: subjName(l.subjectId) }),
           l.done ? h('span', { class: 'badge ok', text: 'محفوظ' }) : stale ? h('span', { class: 'badge warn', text: days === null ? 'جديد' : 'يحتاج مراجعة' }) : null),
         l.desc ? h('p', { class: 'lesson-desc', text: l.desc }) : h('p', { class: 'muted', text: 'بدون وصف' }),
+        l.summary ? h('details', { class: 'sumbox' }, h('summary', { text: '📝 الملخص المحفوظ' }), h('p', { class: 'lesson-desc', text: l.summary })) : null,
         l.images && l.images.length ? h('div', { class: 'thumbs' }, l.images.map((src) => h('img', { src, alt: 'صورة الدرس', loading: 'lazy', onclick: () => openImage(src) }))) : null,
         h('div', { class: 'item-meta', text: Z.ago(l.lastReviewed) + ' · أُضيف ' + Z.fmtDate(l.createdAt) }),
         h('div', { class: 'lesson-actions' },
-          h('button', { class: 'btn sm ' + (l.done ? 'ghost' : 'ok'), onclick: async () => { l.done = !l.done; if (l.done) l.lastReviewed = new Date().toISOString(); await Z.db.put('lessons', l); Z.toast(l.done ? 'أحسنت! حُفظ الدرس 🎉' : 'أُعيد للمراجعة', 'ok'); renderList(); } },
+          h('button', { class: 'btn sm ' + (l.done ? 'ghost' : 'ok'), onclick: async () => { l.done = !l.done; if (l.done) Z.srs.mark(l); await Z.db.put('lessons', l); Z.toast(l.done ? 'أحسنت! حُفظ الدرس 🎉' : 'أُعيد للمراجعة', 'ok'); renderList(); } },
             i(l.done ? 'rotate-left' : 'check'), l.done ? ' إلغاء الحفظ' : ' حفظتُه'),
-          h('button', { class: 'btn sm', onclick: async () => { l.lastReviewed = new Date().toISOString(); await Z.db.put('lessons', l); Z.toast('سُجّلت المراجعة', 'ok'); renderList(); } }, i('eye'), ' راجعتُه اليوم'),
+          h('button', { class: 'btn sm', onclick: async () => { Z.srs.mark(l); await Z.db.put('lessons', l); Z.toast('سُجّلت المراجعة', 'ok'); renderList(); } }, i('eye'), ' راجعتُه اليوم'),
+          h('button', { class: 'btn sm ghost', onclick: () => lessonPdf(l) }, i('file-pdf'), ' PDF'),
           h('button', { class: 'btn sm ghost icon', 'aria-label': 'تعديل', onclick: () => openEdit(l) }, i('pen')),
           h('button', { class: 'btn sm ghost icon', 'aria-label': 'حذف', onclick: async () => { if (await Z.confirm('حذف هذا الدرس نهائيًا؟')) { await Z.db.delete('lessons', l.id); Z.toast('تم الحذف'); load(); } } }, i('trash'))),
-        AI_ON && l.desc ? h('div', { class: 'ai-row' },
+        AI_ON && (l.desc || l.summary) ? h('div', { class: 'ai-row' },
           h('button', { class: 'btn sm ghost', onclick: () => AI.explain(topic) }, '✨ شرح'),
           h('button', { class: 'btn sm ghost', onclick: () => AI.quiz(topic) }, '🧠 اختبار'),
-          h('button', { class: 'btn sm ghost', onclick: () => AI.cards(topic) }, '🃏 بطاقات'),
-          h('button', { class: 'btn sm ghost', onclick: () => AI.map(topic) }, '🗺️ خريطة')) : null);
+          h('button', { class: 'btn sm ghost', onclick: () => AI.cards(topic, l) }, '🃏 بطاقات'),
+          h('button', { class: 'btn sm ghost', onclick: () => AI.map(topic) }, '🗺️ خريطة'),
+          l.images && l.images.length ? h('button', { class: 'btn sm ghost', onclick: () => AI.summarize(l) }, '📷 ملخص من الصورة') : null) : null);
     }
 
     function openImage(src) { $('lbImg').src = src; $('lbDownload').href = src; Z.open('lightbox'); }
@@ -161,6 +165,81 @@
     $('sort').onchange = (e) => { state.sort = e.target.value; renderList(); };
 
     /* ---- أدوات الذكاء الاصطناعي (اختيارية، تُعطَّل من config.js) ---- */
+
+    /* ---- تصغير صورة قبل إرسالها للذكاء الاصطناعي ---- */
+    const loadImg = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+    async function shrink(src, max) {
+      const im = await loadImg(src); const k = Math.min(1, max / Math.max(im.width, im.height));
+      const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.82);
+    }
+
+    /* ---- تصدير الدرس PDF: نرسم الصفحات على canvas (يدعم العربية) ثم نغلّفها بملف PDF ---- */
+    function makePdf(jpegs) {   // jpegs: [{bytes, w, h}]
+      const enc = new TextEncoder(), parts = []; let off = 0; const offs = {};
+      const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); off += b.length; };
+      const n = jpegs.length;
+      push('%PDF-1.4\n');
+      offs[1] = off; push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+      offs[2] = off; push('2 0 obj\n<< /Type /Pages /Count ' + n + ' /Kids [' + jpegs.map((_, k) => (3 + 3 * k) + ' 0 R').join(' ') + '] >>\nendobj\n');
+      jpegs.forEach((p, k) => {
+        const pid = 3 + 3 * k, cid = pid + 1, iid = pid + 2, content = 'q 595 0 0 842 0 0 cm /Im0 Do Q';
+        offs[pid] = off; push(pid + ' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ' + iid + ' 0 R >> >> /Contents ' + cid + ' 0 R >>\nendobj\n');
+        offs[cid] = off; push(cid + ' 0 obj\n<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream\nendobj\n');
+        offs[iid] = off; push(iid + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + p.bytes.length + ' >>\nstream\n');
+        push(p.bytes); push('\nendstream\nendobj\n');
+      });
+      const total = 3 + 3 * n, xref = off;
+      let x = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
+      for (let id = 1; id < total; id++) x += String(offs[id]).padStart(10, '0') + ' 00000 n \n';
+      push(x + 'trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF');
+      return new Blob(parts, { type: 'application/pdf' });
+    }
+    async function lessonPdf(l) {
+      $('aiTitle').textContent = 'تصدير PDF 📄';
+      const body = $('aiBody'); body.innerHTML = '';
+      body.append(h('div', { class: 'empty' }, h('span', { class: 'spin' }), h('div', { text: 'جاري تجهيز الملف...' })));
+      Z.open('aiModal');
+      try {
+        try { await document.fonts.load('700 34px Cairo'); } catch (e) {}
+        const W = 1240, H = 1754, M = 90, FONT = "Cairo, 'DejaVu Sans', Arial, sans-serif", pages = [];
+        let cv, x, y;
+        const newPage = () => { cv = document.createElement('canvas'); cv.width = W; cv.height = H; x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.direction = 'rtl'; x.textAlign = 'right'; x.textBaseline = 'top'; pages.push(cv); y = M; };
+        const wrap = (txt, font, maxW) => { x.font = font; const out = []; String(txt).split('\n').forEach((par) => { let line = ''; par.split(' ').forEach((w) => { const t = line ? line + ' ' + w : w; if (x.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; }); out.push(line); }); return out; };
+        const text = (txt, size, color, weight, gap) => {
+          const font = weight + ' ' + size + 'px ' + FONT, lh = Math.round(size * 1.65);
+          for (const ln of wrap(txt, font, W - 2 * M)) { if (y + lh > H - M - 50) newPage(); x.font = font; x.fillStyle = color; x.fillText(ln, W - M, y); y += lh; }
+          y += gap || 0;
+        };
+        newPage();
+        text(subjName(l.subjectId), 60, '#5236c4', 800, 4);
+        text('أُضيف ' + Z.fmtDate(l.createdAt) + ' · ' + (l.done ? 'محفوظ' : 'قيد المراجعة'), 28, '#6f6a8a', 400, 18);
+        x.fillStyle = '#e3ddf7'; x.fillRect(M, y, W - 2 * M, 4); y += 28;
+        if (l.desc) text(l.desc, 38, '#25203d', 400, 26);
+        if (l.summary) { text('الملخص والنقاط المهمة', 40, '#5236c4', 800, 6); text(l.summary, 32, '#25203d', 400, 26); }
+        for (const src of (l.images || [])) {
+          const im = await loadImg(src); let w = W - 2 * M, hh = im.height * w / im.width;
+          if (hh > 1000) { hh = 1000; w = im.width * hh / im.height; }
+          if (y + hh > H - M - 50) newPage();
+          x.drawImage(im, W - M - w, y, w, hh); y += hh + 34;
+        }
+        const jp = [];
+        pages.forEach((p, k) => {
+          const g = p.getContext('2d'); g.font = '400 24px ' + FONT; g.fillStyle = '#9a96b0'; g.textAlign = 'center'; g.direction = 'rtl';
+          g.fillText('فكرني · صفحة ' + (k + 1) + ' من ' + pages.length, W / 2, H - 70);
+          const b64 = p.toDataURL('image/jpeg', 0.9).split(',')[1], bin = atob(b64), bytes = new Uint8Array(bin.length);
+          for (let q = 0; q < bin.length; q++) bytes[q] = bin.charCodeAt(q);
+          jp.push({ bytes, w: W, h: H });
+        });
+        const blob = makePdf(jp), name = 'درس-' + subjName(l.subjectId).replace(/[^\u0600-\u06FFa-zA-Z0-9]+/g, '-') + '.pdf';
+        body.innerHTML = '';
+        body.append(h('p', { style: 'margin-bottom:.8rem', text: 'تم تجهيز الملف (' + pages.length + ' صفحة).' }),
+          h('div', { class: 'row-btns' },
+            h('button', { class: 'btn', onclick: () => { const u = URL.createObjectURL(blob); const a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 8000); } }, i('download'), ' تحميل'),
+            navigator.canShare ? h('button', { class: 'btn ok', onclick: async () => { const f = new File([blob], name, { type: 'application/pdf' }); try { if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: name }); else Z.toast('المشاركة غير مدعومة هنا', 'err'); } catch (e) {} } }, i('share-nodes'), ' مشاركة') : null));
+      } catch (e) { body.innerHTML = ''; body.append(h('div', { class: 'ai-out', text: 'تعذّر إنشاء الملف: ' + e.message })); }
+    }
+
     /* ---- إنشاء امتحان من دروس مادة ---- */
     function examSetup() {
       $('aiTitle').textContent = 'إنشاء امتحان 📝';
@@ -219,6 +298,23 @@
           $('aiBody').append(result);
         });
       },
+      async summarize(l) {
+        $('aiTitle').textContent = 'ملخص من الصورة 📷';
+        const body = $('aiBody'); body.innerHTML = '';
+        body.append(h('div', { class: 'empty' }, h('span', { class: 'spin' }), h('div', { text: 'جاري قراءة الصور...' })));
+        Z.open('aiModal');
+        try {
+          const imgs = await Promise.all((l.images || []).slice(0, 3).map((s) => shrink(s, 1100)));
+          const prompt = 'هذه صور من دفتر تلميذ في مادة ' + subjName(l.subjectId) + (l.desc ? ' (' + l.desc + ')' : '') + '. اقرأ المكتوب فيها بدقة ثم اكتب بالعربية:\n1) ملخصًا واضحًا للدرس.\n2) النقاط الأهم في نقاط قصيرة.\n3) ثلاثة أسئلة مراجعة مع أجوبتها.\nإن تعذّرت قراءة الكتابة فاذكر ذلك صراحة ولا تخترع محتوى.';
+          const out = await Z.ai.ask([{ role: 'user', content: prompt, images: imgs }], { vision: true, maxTokens: 1800, system: 'أنت مدرس جزائري دقيق. اعتمد فقط على ما تراه في الصور.' });
+          body.innerHTML = '';
+          body.append(h('div', { class: 'ai-out', text: out.replace(/\*\*/g, '').replace(/^#{1,6}\s*/gm, '') }),
+            h('button', { class: 'btn ok block', style: 'margin-top:.8rem', text: '💾 حفظ الملخص في الدرس', onclick: async (e) => {
+              const btn = e.currentTarget; btn.disabled = true;
+              l.summary = out.replace(/\*\*/g, '').replace(/^#{1,6}\s*/gm, ''); await Z.db.put('lessons', l); btn.textContent = 'تم الحفظ ✅'; load();
+            } }));
+        } catch (e) { body.innerHTML = ''; body.append(h('div', { class: 'ai-out', text: 'حدث خطأ: ' + e.message })); }
+      },
       explain(t) { this.run('شرح مبسط 💡', 'أنت مدرس جزائري. اشرح ببساطة وبشكل مباشر المفهوم التالي: "' + t + '". استخدم لغة عربية واضحة وراعِ المنهج الدراسي الجزائري.', false, (o) => $('aiBody').append(h('div', { class: 'ai-out', text: o }))); },
       map(t) { this.run('خريطة ذهنية 🗺️', 'أنشئ خريطة ذهنية نصية هرمية للمفهوم: "' + t + '" بالتنسيق: 1. العنوان 1.1. نقطة فرعية 1.1.1. تفصيل. بالعربية الفصحى.', false, (o) => $('aiBody').append(h('div', { class: 'ai-out', text: o }))); },
       quiz(t) {
@@ -239,7 +335,7 @@
           });
         });
       },
-      cards(t) {
+      cards(t, lesson) {
         this.run('بطاقات مراجعة 🃏', 'أنشئ 5 بطاقات مراجعة (سؤال وجواب) عن: "' + t + '". أخرج JSON فقط: {"flashcards":[{"question":"","answer":""}]}', true, (d) => {
           const cards = Array.isArray(d.flashcards) ? d.flashcards : [];
           if (!cards.length) return $('aiBody').append(h('div', { class: 'ai-out', text: 'تعذّر إنشاء البطاقات.' }));
@@ -251,7 +347,12 @@
             $('aiBody').append(f, h('div', { class: 'flash-nav' },
               h('button', { class: 'btn sm', text: 'السابق', onclick: () => { n = (n - 1 + cards.length) % cards.length; draw(); } }),
               h('b', { text: (n + 1) + ' / ' + cards.length }),
-              h('button', { class: 'btn sm', text: 'التالي', onclick: () => { n = (n + 1) % cards.length; draw(); } })));
+              h('button', { class: 'btn sm', text: 'التالي', onclick: () => { n = (n + 1) % cards.length; draw(); } })),
+              h('button', { class: 'btn ok block', style: 'margin-top:.9rem', id: 'saveCards', onclick: async (e) => {
+                const b = e.currentTarget; b.disabled = true;
+                for (const c of cards) await Z.db.add('cards', { subjectId: lesson ? lesson.subjectId : null, lessonId: lesson ? lesson.id : null, question: c.question, answer: c.answer, createdAt: new Date().toISOString() });
+                b.textContent = 'تم الحفظ ✅ (تجدها في بطاقات الحفظ)'; Z.toast('حُفظت ' + cards.length + ' بطاقات', 'ok');
+              } }, '💾 حفظ البطاقات في مكتبتي'));
           };
           draw();
         });

@@ -170,6 +170,7 @@
     const BADGE = { present: 'ok', teacher_absent: 'danger', me_absent: '' };
     let tutors = [], sessions = [], payments = [], cur = null, tab = 'sessions';
 
+    const sess = (n) => n === 1 ? 'حصة واحدة' : n === 2 ? 'حصتان' : (n >= 3 && n <= 10) ? n + ' حصص' : n + ' حصة';
     const fmt = (d) => d ? Z.fmtDate(Z.parseDay(d)) : '—';
     const money = (n) => Number(n || 0).toLocaleString('ar-DZ') + ' دج';
     const tutor = () => tutors.find((t) => t.id === cur);
@@ -213,10 +214,10 @@
       if (t.mode === 'sessions') {
         c.bought = P.reduce((a, p) => a + (Number(p.sessions) || 0), 0);
         c.remaining = c.bought - present;
-        const base = 'دفعتَ ثمن ' + c.bought + ' حصة، وحضرتَ ' + present + '.';
+        const base = 'دفعتَ ثمن ' + sess(c.bought) + '، وحضرتَ ' + present + '.';
         const comp = tAbs ? ' حصص غاب فيها الأستاذ (' + tAbs + ') لا تُحسب عليك.' : '';
-        if (c.remaining > 2) c.status = { level: 'ok', title: 'متبقٍّ لك ' + c.remaining + ' حصة', detail: base + comp };
-        else if (c.remaining > 0) c.status = { level: 'warn', title: 'بقيت ' + c.remaining + ' حصة فقط', detail: base + comp };
+        if (c.remaining > 2) c.status = { level: 'ok', title: 'متبقٍّ لك ' + sess(c.remaining), detail: base + comp };
+        else if (c.remaining > 0) c.status = { level: 'warn', title: 'بقيت ' + sess(c.remaining) + ' فقط', detail: base + comp };
         else c.status = { level: 'bad', title: 'استُهلكت الحصص المدفوعة', detail: base + comp };
       } else {
         const lastP = P.filter((p) => p.periodEnd).sort((a, b) => b.periodEnd.localeCompare(a.periodEnd))[0];
@@ -227,8 +228,8 @@
         const held = S.filter((s) => s.status === 'present' && s.date >= from && s.date <= lastP.periodEnd).length;
         c.held = held; c.promised = promised;
         const owed = promised ? Math.max(0, promised - held) : 0;
-        const base = 'حضرتَ ' + held + (promised ? ' من ' + promised + ' حصة موعودة.' : ' حصة في هذه الفترة.');
-        const owe = owed ? ' بقي لك ' + owed + ' حصة لم تُعطَ.' : '';
+        const base = 'حضرتَ ' + held + (promised ? ' من ' + sess(promised) + ' موعودة.' : ' حصة في هذه الفترة.');
+        const owe = owed ? ' بقي لك ' + sess(owed) + ' لم تُعطَ.' : '';
         if (today <= lastP.periodEnd) c.status = { level: 'ok', title: 'مدفوع حتى ' + fmt(lastP.periodEnd), detail: base + owe };
         else c.status = { level: owed ? 'bad' : 'warn', title: 'انتهت المدة في ' + fmt(lastP.periodEnd), detail: base + owe };
       }
@@ -284,7 +285,7 @@
         if (!c.P.length) card.append(h('div', { class: 'empty' }, i('money-bill'), 'لا توجد دفعات مسجّلة.'));
         [...c.P].reverse().forEach((p) => card.append(h('div', { class: 'rec pay' },
           h('div', { class: 'rec-top' }, h('b', { text: fmt(p.date) + ' · ' + money(p.amount) }), h('span', { class: 'badge', text: p.method })),
-          h('p', { text: (p.sessions ? 'ثمن ' + p.sessions + ' حصة. ' : '') + (p.periodEnd ? 'يغطي من ' + fmt(p.periodStart) + ' إلى ' + fmt(p.periodEnd) + '. ' : '') + (p.note || '') }),
+          h('p', { text: (p.sessions ? 'ثمن ' + sess(p.sessions) + '. ' : '') + (p.periodEnd ? 'يغطي من ' + fmt(p.periodStart) + ' إلى ' + fmt(p.periodEnd) + '. ' : '') + (p.note || '') }),
           thumbs(p.images),
           h('div', { class: 'item-meta' }, 'سُجّلت ' + new Date(p.createdAt).toLocaleString('ar-DZ'),
             h('button', { class: 'btn ghost sm', style: 'margin-inline-start:.5rem', 'aria-label': 'حذف', onclick: async () => { if (await Z.confirm('حذف هذه الدفعة؟')) { await Z.db.delete('payments', p.id); load(); } } }, i('trash'))))));
@@ -389,7 +390,7 @@
       L.push('نوع الاشتراك: ' + (t.mode === 'monthly' ? 'شهري، ' + (t.perMonth || '؟') + ' حصة موعودة شهريًا' : 'باقة حصص') + (t.price ? ' - السعر ' + money(t.price) : ''));
       L.push('بدء الدروس: ' + fmt(t.startDate)); if (t.terms) L.push('شروط الاتفاق: ' + t.terms);
       L.push('', 'المدفوعات (' + c.P.length + '):');
-      c.P.forEach((p, n) => L.push((n + 1) + ') ' + fmt(p.date) + ' - ' + money(p.amount) + ' - ' + p.method + (p.sessions ? ' - ثمن ' + p.sessions + ' حصة' : '') + (p.periodEnd ? ' - يغطي ' + fmt(p.periodStart) + ' إلى ' + fmt(p.periodEnd) : '') + (p.images && p.images.length ? ' - مرفق وصل' : '') + (p.note ? ' - ' + p.note : '')));
+      c.P.forEach((p, n) => L.push((n + 1) + ') ' + fmt(p.date) + ' - ' + money(p.amount) + ' - ' + p.method + (p.sessions ? ' - ثمن ' + sess(p.sessions) : '') + (p.periodEnd ? ' - يغطي ' + fmt(p.periodStart) + ' إلى ' + fmt(p.periodEnd) : '') + (p.images && p.images.length ? ' - مرفق وصل' : '') + (p.note ? ' - ' + p.note : '')));
       L.push('', 'الحصص (' + c.S.length + '):');
       c.S.forEach((s, n) => L.push((n + 1) + ') ' + fmt(s.date) + (s.time ? ' ' + s.time : '') + ' - ' + STATUS[s.status] + (s.note ? ' - ' + s.note : '')));
       L.push('', 'الخلاصة:', 'مجموع المدفوع: ' + money(c.paid), 'حصص حضرتُها: ' + c.present + ' | غاب فيها الأستاذ: ' + c.tAbs + ' | غبتُ: ' + c.mAbs, c.status.title + ' - ' + c.status.detail);
@@ -407,7 +408,7 @@
         h('h3', { text: 'المدفوعات (' + c.P.length + ')' }),
         c.P.length ? table(['التاريخ', 'المبلغ', 'التفاصيل', 'الوصل'], c.P.map((p) => h('tr', {},
           h('td', { text: fmt(p.date) }), h('td', { text: money(p.amount) }),
-          h('td', { text: p.method + (p.sessions ? ' · ' + p.sessions + ' حصة' : '') + (p.periodEnd ? ' · ' + fmt(p.periodStart) + ' إلى ' + fmt(p.periodEnd) : '') + (p.note ? ' · ' + p.note : '') }),
+          h('td', { text: p.method + (p.sessions ? ' · ' + sess(p.sessions) : '') + (p.periodEnd ? ' · ' + fmt(p.periodStart) + ' إلى ' + fmt(p.periodEnd) : '') + (p.note ? ' · ' + p.note : '') }),
           h('td', {}, p.images && p.images.length ? h('div', { class: 'imgs' }, p.images.map((s) => h('img', { src: s, alt: 'وصل' }))) : '—')))) : h('p', { text: 'لا توجد دفعات.' }),
         h('h3', { text: 'الحصص (' + c.S.length + ')' }),
         c.S.length ? table(['التاريخ', 'الحالة', 'ملاحظة'], c.S.map((s) => h('tr', {},
